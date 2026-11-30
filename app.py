@@ -7,9 +7,9 @@ from collections import Counter
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
 st.title("🎯 3D 3+1 定位法分析系统")
-st.caption("V35.0 纯净版 | 手机端完美适配 | 支持上传 Excel 并手动追加最新期")
+st.caption("V36.0 全功能网页版 | 完美支持单/双期/十天一选")
 
-# ==================== 算法核心 (保留所有绝杀) ====================
+# ==================== 算法核心 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
 def cousin_numbers(n): return [(n - 2) % 10, (n + 2) % 10]
 
@@ -130,25 +130,16 @@ def four_charts_candidates(series, top_n=4, pair_hints=None, group_hints=None, l
 
     return [n for n, _ in sorted(votes.items(), key=lambda x: -x[1])[:top_n]]
 
-def detect_lianjin_patterns(*args): return {'bai': [], 'shi': [], 'ge': []}
-def detect_international_flow(*args): return {'bai': [], 'shi': [], 'ge': []}
-def detect_next_number_mapping(*args): return {'bai': [], 'shi': [], 'ge': []}
-def detect_group_patterns(*args): return []
-def detect_pair_patterns(*args): return {'bai': [], 'shi': [], 'ge': []}
-
 # ==================== 侧边栏：数据管理 ====================
 with st.sidebar:
     st.header("📁 数据管理")
-    uploaded_file = st.file_uploader("上传 Excel/CSV (需含期号,百位,十位,个位)", type=['xlsx', 'csv'])
+    uploaded_file = st.file_uploader("上传 Excel/CSV", type=['xlsx', 'csv'])
     
     if uploaded_file is not None:
         try:
-            if uploaded_file.name.endswith('.csv'):
-                df = pd.read_csv(uploaded_file)
-            else:
-                df = pd.read_excel(uploaded_file)
-                
-            # 简单的列名智能匹配
+            if uploaded_file.name.endswith('.csv'): df = pd.read_csv(uploaded_file)
+            else: df = pd.read_excel(uploaded_file)
+            
             cols = df.columns
             issue_col = next((c for c in cols if '期号' in c or 'issue' in c.lower()), None)
             bai_col = next((c for c in cols if '百' in c or 'bai' in c.lower()), None)
@@ -169,9 +160,8 @@ with st.sidebar:
             df = pd.DataFrame()
     else:
         df = pd.DataFrame()
-        st.info("请先上传您的历史数据文件。")
+        st.info("请先上传历史数据文件。")
 
-    # 人工录入最新期
     st.markdown("---")
     st.subheader("📝 人工录入最新期")
     new_issue = st.text_input("期号 (如 2026319)", "")
@@ -180,24 +170,27 @@ with st.sidebar:
     if st.button("➕ 追加数据", use_container_width=True):
         if len(new_num) == 3 and new_issue and not df.empty:
             new_row = pd.DataFrame({'issue': [new_issue], 'bai': [int(new_num[0])], 'shi': [int(new_num[1])], 'ge': [int(new_num[2])]})
-            # 去重合并
             df = pd.concat([df, new_row], ignore_index=True).drop_duplicates(subset=['issue']).sort_values('issue').reset_index(drop=True)
             st.success(f"已追加 {new_issue} 期！")
-            # 缓存更新
             st.session_state['data_ready'] = df
-        elif df.empty:
-            st.error("请先上传数据文件，再追加新数据！")
 
-# 统一从 session_state 读取数据
 if 'data_ready' in st.session_state:
     df = st.session_state['data_ready']
 
+# ==================== 主界面 ====================
 if not df.empty:
     records = df.to_dict('records')
     latest = records[-1]
     st.write(f"📊 **当前数据：** {len(records)} 期 | **最新：** `{latest['issue']} 开 {latest['bai']}{latest['shi']}{latest['ge']}`")
     
-    # ==================== 主界面：参数控制区 ====================
+    # 🔥 模式选择区（放在主界面顶部，一目了然）
+    st.markdown("### 分析模式选择")
+    col_m1, col_m2 = st.columns([3, 1])
+    with col_m1:
+        mode = st.radio("请选择走势类型：", ["综合", "单期", "双期", "十天一选(尾)"], horizontal=True)
+    with col_m2:
+        ten_tail = st.selectbox("十天一选尾数", [str(i) for i in range(10)]) if mode == "十天一选(尾)" else None
+
     with st.expander("⚙️ 点击展开：高级过滤与杀号", expanded=True):
         col1, col2, col3, col4 = st.columns(4)
         with col1:
@@ -213,15 +206,21 @@ if not df.empty:
             kill_g = st.text_input("杀个位", "")
             baoxing = st.text_input("包星 (如 3,*,8)", "")
 
-    # ==================== 执行分析 ====================
     if st.button("🚀 开始预测与过滤", use_container_width=True, type="primary"):
-        series_b = [r['bai'] for r in records]
-        series_s = [r['shi'] for r in records]
-        series_g = [r['ge'] for r in records]
+        # 1. 截取窗口
+        if mode == "单期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 != 0]
+        elif mode == "双期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 == 0]
+        elif mode == "十天一选(尾)": window = [r for r in records if str(r['issue'])[-1] == ten_tail]
+        else: window = records
         
-        bai_c = four_charts_candidates(series_b)
-        shi_c = four_charts_candidates(series_s)
-        ge_c = four_charts_candidates(series_g)
+        is_ten = mode.startswith("十天")
+        series_b = [r['bai'] for r in window]
+        series_s = [r['shi'] for r in window]
+        series_g = [r['ge'] for r in window]
+        
+        bai_c = four_charts_candidates(series_b, is_ten_day=is_ten)
+        shi_c = four_charts_candidates(series_s, is_ten_day=is_ten)
+        ge_c = four_charts_candidates(series_g, is_ten_day=is_ten)
         group_pool = sorted(list(set(bai_c + shi_c + ge_c)))
         
         st.subheader("🎯 定位候选")
@@ -234,7 +233,6 @@ if not df.empty:
         # 杀号过滤
         def parse_nums(s): return [int(x) for x in re.findall(r'\d', s)]
         kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
-        
         if kb: combos = [c for c in combos if c[0] not in kb]
         if ks: combos = [c for c in combos if c[1] not in ks]
         if kg: combos = [c for c in combos if c[2] not in kg]
@@ -263,8 +261,6 @@ if not df.empty:
         
         st.subheader("🔥 收口结果")
         st.write(f"经过所有条件过滤，剩余 **{len(final_list)}** 注直选：")
-        
-        # 用标签展示，避免手机卡顿
         st.write(" ".join([f"`{x}`" for x in final_list[:200]]))
         if len(final_list) > 200: st.caption("(仅展示前 200 注)")
 else:
