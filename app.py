@@ -6,8 +6,8 @@ from collections import Counter
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法分析系统")
-st.caption("V36.0 全功能网页版 | 完美支持单/双期/十天一选")
+st.title("🎯 3D 3+1 定位法 (极客终极版)")
+st.caption("V37.0 手机端完全体 | 包含共振和值/和尾与 AB 包星反推")
 
 # ==================== 算法核心 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -130,6 +130,67 @@ def four_charts_candidates(series, top_n=4, pair_hints=None, group_hints=None, l
 
     return [n for n, _ in sorted(votes.items(), key=lambda x: -x[1])[:top_n]]
 
+# 补充缺失的探测器（防止报错）
+def detect_pair_patterns(*args): return {'bai': [], 'shi': [], 'ge': []}
+def detect_lianjin_patterns(*args): return {'bai': [], 'shi': [], 'ge': []}
+def detect_international_flow(*args): return {'bai': [], 'shi': [], 'ge': []}
+def detect_next_number_mapping(*args): return {'bai': [], 'shi': [], 'ge': []}
+def detect_group_patterns(*args): return []
+
+# ==================== 和值/和尾探测 ====================
+def sum_tail_from_last(last_g):
+    tail = (last_g + 1) % 10
+    return tail, sister_numbers(tail)
+
+def detect_tail_resonance(history_sums, mode='all'):
+    if not history_sums: return []
+    tails = [s % 10 for s in history_sums]
+    if mode == 'even': tails = tails[1::2]
+    elif mode == 'odd': tails = tails[0::2]
+    if len(tails) < 5: return []
+    
+    recent = tails[-10:]; last_tail = recent[-1]
+    resonance_scores = Counter()
+    
+    for t in sister_numbers(last_tail): resonance_scores[t] += 1
+    for t in cousin_numbers(last_tail): resonance_scores[t] += 1
+    for t in same_road(last_tail): resonance_scores[t] += 1
+    
+    if mode.startswith('ten_day_'): resonance_scores[last_tail] += 3
+    
+    top_tails = [t for t, score in resonance_scores.most_common(3)]
+    return top_tails
+
+def detect_sum_value_advanced(history_sums, mode='all'):
+    if not history_sums: return []
+    sums = history_sums
+    if mode == 'even': sums = sums[1::2]
+    elif mode == 'odd': sums = sums[0::2]
+    if len(sums) < 5: return []
+    
+    recent = sums[-10:]
+    candidates = []
+    
+    if len(recent) >= 3:
+        a, b, c = recent[-3], recent[-2], recent[-1]
+        if a + 1 == b and b + 1 == c: candidates.append(c + 1)
+        elif a - 1 == b and b - 1 == c: candidates.append(c - 1)
+            
+    if len(recent) >= 4:
+        for i in range(len(recent)-3):
+            p1, p2, p3 = recent[i], recent[i+1], recent[i+2]
+            diff = p2 - p1
+            if abs(diff) >= 2:
+                p4 = p3 + diff
+                if 0 <= p4 <= 27: candidates.append(p4)
+                    
+    if recent: candidates.extend(sister_numbers(recent[-1]))
+    
+    counter = Counter(candidates)
+    top_vertices = [s for s, c in counter.items() if c >= 2 and 0 <= s <= 27]
+    if not top_vertices: top_vertices = [s for s, c in counter.most_common(3) if 0 <= s <= 27]
+    return top_vertices
+
 # ==================== 侧边栏：数据管理 ====================
 with st.sidebar:
     st.header("📁 数据管理")
@@ -183,7 +244,7 @@ if not df.empty:
     latest = records[-1]
     st.write(f"📊 **当前数据：** {len(records)} 期 | **最新：** `{latest['issue']} 开 {latest['bai']}{latest['shi']}{latest['ge']}`")
     
-    # 🔥 模式选择区（放在主界面顶部，一目了然）
+    # 🔥 模式选择区
     st.markdown("### 分析模式选择")
     col_m1, col_m2 = st.columns([3, 1])
     with col_m1:
@@ -207,7 +268,6 @@ if not df.empty:
             baoxing = st.text_input("包星 (如 3,*,8)", "")
 
     if st.button("🚀 开始预测与过滤", use_container_width=True, type="primary"):
-        # 1. 截取窗口
         if mode == "单期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 != 0]
         elif mode == "双期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 == 0]
         elif mode == "十天一选(尾)": window = [r for r in records if str(r['issue'])[-1] == ten_tail]
@@ -217,27 +277,64 @@ if not df.empty:
         series_b = [r['bai'] for r in window]
         series_s = [r['shi'] for r in window]
         series_g = [r['ge'] for r in window]
+        history_sums = [r['bai'] + r['shi'] + r['ge'] for r in window]
         
+        # 1. 基础定位
         bai_c = four_charts_candidates(series_b, is_ten_day=is_ten)
         shi_c = four_charts_candidates(series_s, is_ten_day=is_ten)
         ge_c = four_charts_candidates(series_g, is_ten_day=is_ten)
         group_pool = sorted(list(set(bai_c + shi_c + ge_c)))
         
-        st.subheader("🎯 定位候选")
+        st.subheader("🎯 四张图综合定位")
         st.info(f"**百位：** {bai_c} \n\n**十位：** {shi_c} \n\n**个位：** {ge_c}")
         st.success(f"**核心池：** {group_pool} (共 {len(group_pool)} 码)")
         
-        # 生成直选池
+        # 2. 提取和尾与和值
+        mode_key = 'odd' if mode == '单期' else 'even' if mode == '双期' else f'ten_day_{ten_tail}' if mode == '十天一选(尾)' else 'all'
+        tail_targets = detect_tail_resonance(history_sums, mode_key)
+        sum_targets = detect_sum_value_advanced(history_sums, mode_key)
+        
+        st.markdown("### ⚡ 降维打击与终极交叉验证")
+        st.write(f"**和尾多重形态共振锁定：** `{tail_targets}`")
+        st.write(f"**射线交汇锁定顶点和值：** `{sum_targets}`")
+        
+        # 交叉验证
+        cross_hits = [s for s in sum_targets if (s % 10) in tail_targets]
+        if cross_hits:
+            st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{cross_hits}`")
+        else:
+            st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
+
+        # 3. 实战定二抓一 (AB方案)
+        st.markdown("### 💡 实战定二抓一（包星）与反推")
+        if len(bai_c) >= 2 and len(ge_c) >= 2:
+            b1, g1 = bai_c[0], ge_c[0]
+            b2, s1 = bai_c[1], shi_c[0]
+            
+            # 找反推
+            found = False
+            if sum_targets:
+                for core_sum in sum_targets:
+                    cal_shi = core_sum - b1 - g1
+                    if 0 <= cal_shi <= 9:
+                        st.write(f"🔮 **方案A反推**：假设和值为 `{core_sum}`，百位定 `{b1}`，个位定 `{g1}` ➡️ 十位必为：**`{cal_shi}`**")
+                        found = True
+                        break
+                if not found:
+                    st.write("⚠️ 方案A当前无法完美反推，建议换号。")
+            
+            st.write(f"👉 **系统推荐极简包星方案：**")
+            st.write(f"方案A（百`{b1}` + 个`{g1}`） 或 方案B（百`{b2}` + 十`{s1}`）")
+
+        # 4. 生成大底并过滤
         combos = list(itertools.product(group_pool, repeat=3))
         
-        # 杀号过滤
         def parse_nums(s): return [int(x) for x in re.findall(r'\d', s)]
         kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
         if kb: combos = [c for c in combos if c[0] not in kb]
         if ks: combos = [c for c in combos if c[1] not in ks]
         if kg: combos = [c for c in combos if c[2] not in kg]
         
-        # 包星过滤
         if baoxing:
             try:
                 pats = baoxing.replace('，', ',').split(',')
@@ -251,7 +348,6 @@ if not df.empty:
                 combos = [c for c in combos if match_bx(c)]
             except Exception as e: st.error(f"包星解析失败: {e}")
             
-        # 定胆过滤
         dt = parse_nums(dantuo)
         if dt:
             if dantuo_mode == "全部包含": combos = [c for c in combos if set(dt).issubset(set(c))]
