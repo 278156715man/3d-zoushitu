@@ -7,8 +7,8 @@ import io
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法 (终极通杀版)")
-st.caption("V44.0 | 支持区间胆组(0-3个) + 全局通杀 + 论坛数据")
+st.title("🎯 3D 3+1 定位法 (灵魂完全体)")
+st.caption("V45.0 | 书本原版推演(交叉验证/AB方案) + 胆组/通杀/论坛数据全融合")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -191,7 +191,6 @@ with st.sidebar:
     master_kill_b = st.text_input("大神百位杀码 (如 3,7)", "")
     master_fix5_b = st.text_input("大神百位定5码 (如 02468)", "")
     master_dantuo = st.text_input("大神双胆 (如 1,5)", "")
-    
     if master_kill_b or master_fix5_b or master_dantuo: st.success("✅ 外部条件已同步生效")
 
     st.markdown("---")
@@ -248,17 +247,12 @@ with col_m2: st.write("")
 
 # ==================== 号码胆组 (区间范围版) ====================
 with st.expander("🎯 号码胆组精准过滤 (支持去重与范围)", expanded=False):
-    st.markdown("请选择一组号码，并设定它们在开奖号中出现的次数**范围**。")
     selected_nums = st.multiselect("点击选择号码胆组:", options=list(range(10)), default=[])
-    
     col_t1, col_t2 = st.columns([2, 1])
-    with col_t1: 
-        # 【核心改动】使用 slider 让用户拖动选择区间
-        hit_range = st.slider("允许命中的个数范围 (最少 - 最多):", min_value=0, max_value=3, value=(1, 1), help="例如选 0 到 1，代表只要包含其中0个或1个都行。")
-    with col_t2: 
-        unique_only = st.checkbox("重复算1个 (去重)", value=True, help="勾选后：112 中包含 1,2（算2个）。")
+    with col_t1: hit_range = st.slider("允许命中的个数范围 (最少 - 最多):", min_value=0, max_value=3, value=(1, 1))
+    with col_t2: unique_only = st.checkbox("重复算1个 (去重)", value=True)
 
-# ==================== 杀号与过滤 (清晰分类) ====================
+# ==================== 杀号与过滤 ====================
 with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     st.markdown("**【定位杀号】** (精准到位置)")
     col_k1, col_k2, col_k3 = st.columns(3)
@@ -267,7 +261,7 @@ with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     with col_k3: kill_g = st.text_input("杀个位", "")
     
     st.markdown("**【全局通杀】** (不论位置，包含即杀)")
-    kill_all = st.text_input("输入通杀数字 (如 0,9 表示开奖号里绝不许出现0或9)", "")
+    kill_all = st.text_input("输入通杀数字 (如 0,9)", "")
     
     st.markdown("**【其他过滤】**")
     col_o1, col_o2, col_o3 = st.columns(3)
@@ -283,17 +277,45 @@ if st.button("🚀 开始融合预测", use_container_width=True, type="primary"
     series_b = [r['bai'] for r in window]; series_s = [r['shi'] for r in window]; series_g = [r['ge'] for r in window]
     history_sums = [r['bai'] + r['shi'] + r['ge'] for r in window]
     
+    # 基础定位
     bai_c = four_charts_candidates(series_b)
     shi_c = four_charts_candidates(series_s)
     ge_c = four_charts_candidates(series_g)
     group_pool = sorted(list(set(bai_c + shi_c + ge_c)))
     
-    st.subheader("🎯 核心定位")
+    st.subheader("🎯 四张图综合定位")
     st.info(f"**百位：** {bai_c} | **十位：** {shi_c} | **个位：** {ge_c}")
+    st.success(f"**核心池：** {group_pool} (共 {len(group_pool)} 码)")
     
+    # 【回归的灵魂】和值与和尾
+    mode_key = 'odd' if mode == '单期' else 'even' if mode == '双期' else 'all'
+    tail_targets = detect_tail_resonance(history_sums, mode_key)
+    sum_targets = detect_sum_value_advanced(history_sums, mode_key)
+    cross_hits = [s for s in sum_targets if (s % 10) in tail_targets]
+
+    st.markdown("### ⚡ 降维打击与终极交叉验证")
+    st.write(f"**和尾多重形态共振锁定：** `{tail_targets}`")
+    st.write(f"**射线交汇锁定顶点和值：** `{sum_targets}`")
+    if cross_hits: st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{cross_hits}`")
+    else: st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
+
+    # 【回归的灵魂】AB方案反推
+    st.markdown("### 💡 实战定二抓一（包星）与反推")
+    if len(bai_c) >= 2 and len(ge_c) >= 2:
+        b1, g1 = bai_c[0], ge_c[0]; b2, s1 = bai_c[1], shi_c[0]
+        found = False
+        if sum_targets:
+            for core_sum in sum_targets:
+                cal_shi = core_sum - b1 - g1
+                if 0 <= cal_shi <= 9:
+                    st.write(f"🔮 **方案A反推**：假设和值为 `{core_sum}`，百位定 `{b1}`，个位定 `{g1}` ➡️ 十位必为：**`{cal_shi}`**")
+                    found = True; break
+            if not found: st.write("⚠️ 方案A当前无法完美反推。")
+        st.write(f"👉 **推荐包星方案：** 方案A（百`{b1}` + 个`{g1}`） 或 方案B（百`{b2}` + 十`{s1}`）")
+
+    # 开始过滤
     combos = list(itertools.product(group_pool, repeat=3))
     
-    # ==================== 过滤执行逻辑 ====================
     st.markdown("### 🛡️ 过滤执行报告")
     
     # 1. 论坛大神数据
@@ -307,17 +329,13 @@ if st.button("🚀 开始融合预测", use_container_width=True, type="primary"
         md = parse_nums(master_dantuo); before = len(combos); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
         st.write(f"🎯 大神双胆 `{md}` (至少中1)：剩余 {len(combos)} 注")
 
-    # 2. 号码胆组 (区间匹配逻辑)
+    # 2. 号码胆组
     if selected_nums:
         before = len(combos); target_set = set(selected_nums); new_combos = []
         min_hit, max_hit = hit_range
-        
         for c in combos:
             actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
-            # 只要命中数在区间范围内，就保留
-            if min_hit <= actual_hit <= max_hit: 
-                new_combos.append(c)
-                
+            if min_hit <= actual_hit <= max_hit: new_combos.append(c)
         combos = new_combos
         st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{min_hit}-{max_hit}` 个)：剩余 {len(combos)} 注")
 
