@@ -7,11 +7,10 @@ import io
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法 (终极融合版)")
-st.caption("V42.0 | 支持论坛外部数据 + 强大号码胆组(去重/定个数)过滤")
+st.title("🎯 3D 3+1 定位法 (终极通杀版)")
+st.caption("V43.0 | 支持论坛数据 + 去重胆组 + 定位杀 + 全局通杀")
 
-# ==================== 核心算法区 ====================
-# (为了节省篇幅，这里只写最核心的，确保完整运行)
+# ==================== 核心算法区 (为了精简篇幅，直接复用之前的压缩版) ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
 def cousin_numbers(n): return [(n - 2) % 10, (n + 2) % 10]
 def same_road(n):
@@ -247,26 +246,30 @@ col_m1, col_m2 = st.columns([3, 1])
 with col_m1: mode = st.radio("走势类型：", ["综合", "单期", "双期"], horizontal=True)
 with col_m2: st.write("") 
 
-# ==================== 新增：号码胆组 (类似缩水软件的UI) ====================
-with st.expander("🎯 号码胆组精准过滤 (支持去重)", expanded=True):
+# ==================== 号码胆组 (类似缩水软件的UI) ====================
+with st.expander("🎯 号码胆组精准过滤 (支持去重)", expanded=False):
     st.markdown("请选择一组号码，并设定它们在开奖号中出现的次数。")
-    
-    # 用 multiselect 模拟点选数字
     selected_nums = st.multiselect("点击选择号码胆组:", options=list(range(10)), default=[])
-    
     col_t1, col_t2 = st.columns(2)
-    with col_t1:
-        hit_count = st.selectbox("要求出现的个数:", [1, 2, 3, 0], index=0)
-    with col_t2:
-        # 这就是截图里的“重复数字算一个”复选框
-        unique_only = st.checkbox("重复数字算一个（去重）", value=True, help="勾选后：112 中包含 1,2（算2个）。不勾选：112 中 1出现2次，2出现1次。")
+    with col_t1: hit_count = st.selectbox("要求出现的个数:", [1, 2, 3, 0], index=0)
+    with col_t2: unique_only = st.checkbox("重复数字算一个（去重）", value=True, help="勾选后：112 中包含 1,2（算2个）。")
 
-with st.expander("⚙️ 其他辅助过滤", expanded=False):
-    col1, col2, col3, col4 = st.columns(4)
-    with col1: kill_b = st.text_input("杀百位", ""); kill_s = st.text_input("杀十位", "")
-    with col2: kill_g = st.text_input("杀个位", ""); baoxing = st.text_input("包星 (如 3,*,8)", "")
-    with col3: hezhi = st.text_input("和值范围 (如 9-18)", ""); hewei = st.text_input("合尾 (如 1,4,7)", "")
-    with col4: st.write("") 
+# ==================== 杀号与过滤 (清晰分类) ====================
+with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
+    st.markdown("**【定位杀号】** (精准到位置)")
+    col_k1, col_k2, col_k3 = st.columns(3)
+    with col_k1: kill_b = st.text_input("杀百位", "")
+    with col_k2: kill_s = st.text_input("杀十位", "")
+    with col_k3: kill_g = st.text_input("杀个位", "")
+    
+    st.markdown("**【全局通杀】** (不论位置，包含即杀)")
+    kill_all = st.text_input("输入通杀数字 (如 0,9 表示开奖号里绝不许出现0或9)", "")
+    
+    st.markdown("**【其他过滤】**")
+    col_o1, col_o2, col_o3 = st.columns(3)
+    with col_o1: hezhi = st.text_input("和值范围 (如 9-18)", "")
+    with col_o2: hewei = st.text_input("合尾 (如 1,4,7)", "")
+    with col_o3: baoxing = st.text_input("包星 (如 3,*,8)", "")
 
 if st.button("🚀 开始融合预测", use_container_width=True, type="primary"):
     if mode == "单期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 != 0]
@@ -300,41 +303,33 @@ if st.button("🚀 开始融合预测", use_container_width=True, type="primary"
         md = parse_nums(master_dantuo); before = len(combos); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
         st.write(f"🎯 大神双胆 `{md}` (至少中1)：剩余 {len(combos)} 注")
 
-    # 2. 核心：号码胆组精准过滤
+    # 2. 号码胆组
     if selected_nums:
-        before = len(combos)
-        target_set = set(selected_nums)
-        new_combos = []
-        
+        before = len(combos); target_set = set(selected_nums); new_combos = []
         for c in combos:
-            if unique_only:
-                # 去重模式：例如 112 中 1 和 2 算 2 个
-                actual_hit = len(set(c) & target_set)
-            else:
-                # 不去重模式：例如 112 中，1 算 2 次，2 算 1 次
-                actual_hit = sum(1 for x in c if x in target_set)
-            
-            # 匹配要求的个数（如果选0，就是杀号：绝对不能包含这组里的数字）
-            if hit_count == 0:
-                if actual_hit == 0: new_combos.append(c)
-            else:
-                if actual_hit == hit_count: new_combos.append(c)
-                
+            actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
+            if hit_count == 0 and actual_hit == 0: new_combos.append(c)
+            elif actual_hit == hit_count: new_combos.append(c)
         combos = new_combos
-        mode_str = "去重" if unique_only else "不去重"
-        st.write(f"🎯 **号码胆组过滤** (选 `{selected_nums}`，要求出现 `{hit_count}` 个，{mode_str})：剩余 {len(combos)} 注")
+        st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{hit_count}` 个)：剩余 {len(combos)} 注")
 
-    # 3. 辅助过滤
+    # 3. 定位杀号
     kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
     if kb: combos = [c for c in combos if c[0] not in kb]
     if ks: combos = [c for c in combos if c[1] not in ks]
     if kg: combos = [c for c in combos if c[2] not in kg]
     
-    hz_set = parse_hezhi_range(hezhi)
-    hw_set = parse_nums(hewei)
+    # 4. 【核心新增】全局通杀 (不论位置，只要带就杀)
+    ka = parse_nums(kill_all)
+    if ka:
+        before = len(combos)
+        combos = [c for c in combos if not any(x in ka for x in c)]
+        st.write(f"💀 **全局通杀** `{ka}` (包含即杀)：剔除 {before - len(combos)} 注")
+        
+    # 5. 和值/合尾/包星
+    hz_set = parse_hezhi_range(hezhi); hw_set = parse_nums(hewei)
     if hz_set: combos = [c for c in combos if sum(c) in hz_set]
     if hw_set: combos = [c for c in combos if (sum(c) % 10) in hw_set]
-
     if baoxing:
         try:
             pats = baoxing.replace('，', ',').split(',')
