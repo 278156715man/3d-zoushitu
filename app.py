@@ -7,8 +7,8 @@ import io
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法 (灵魂完全体)")
-st.caption("V45.0 | 书本原版推演(交叉验证/AB方案) + 胆组/通杀/论坛数据全融合")
+st.title("🎯 3D 3+1 定位法 (终极完全体)")
+st.caption("V48.0 | 内置319期真实数据 + 书本全推演 + 所有过滤 + 回测面板")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -185,7 +185,18 @@ def parse_hezhi_range(s):
         elif p.isdigit(): vals.add(int(p))
     return sorted(list(vals))
 
-# ==================== 侧边栏：外部大神数据台 ====================
+# ==================== 内置数据 (2026001 - 2026319 共 319 期) ====================
+@st.cache_data
+def load_builtin_data():
+    # 使用 | 分隔每一期，用逗号分隔 期号,百,十,个
+    raw = "2026001,2,9,8|2026002,5,2,0|2026003,6,0,1|2026004,0,1,9|2026005,4,7,6|2026006,2,4,4|2026007,3,5,3|2026008,2,5,2|2026009,2,6,5|2026010,6,6,7|2026011,6,4,7|2026012,2,4,1|2026013,5,1,3|2026014,0,5,0|2026015,5,3,2|2026016,5,8,2|2026017,9,4,5|2026018,4,9,4|2026019,2,2,3|2026020,6,7,6|2026021,5,5,9|2026022,6,7,8|2026023,7,8,4|2026024,9,1,1|2026025,0,2,9|2026026,0,9,9|2026027,1,2,6|2026028,2,7,0|2026029,0,0,3|2026030,1,3,4|2026031,1,4,2|2026032,4,5,2|2026033,1,1,9|2026034,0,5,2|2026035,2,1,3|2026036,7,6,2|2026037,4,2,0|2026038,4,6,7|2026039,4,5,0|2026040,4,2,5|2026041,9,0,1|2026042,8,5,4|2026043,7,6,5|2026044,5,8,9|2026045,1,8,1|2026046,2,9,1|2026047,9,3,6|2026048,6,1,2|2026049,1,1,0|2026050,6,8,9|2026051,3,0,2|2026052,2,7,7|2026053,7,5,5|2026054,2,1,7|2026055,1,0,7|2026056,4,7,7|2026057,2,6,4|2026058,5,4,3|2026059,7,9,4|2026060,9,4,3|2026061,4,2,9|2026062,2,9,4|2026063,5,1,7|2026064,6,0,4|2026065,0,5,7|2026066,9,3,4|2026067,6,9,5|2026068,7,0,6|2026069,9,0,8|2026070,4,8,4|2026071,2,6,1|2026072,2,4,5|2026073,5,0,4|2026074,4,8,7|2026075,8,1,6|2026076,8,6,3|2026077,1,1,2|2026078,0,4,9|2026079,2,3,3|2026080,8,0,2|2026081,8,2,7|2026082,9,4,2|2026083,5,0,6|2026084,4,5,6|2026085,1,1,8|2026086,3,8,2|2026087,9,1,1|2026088,6,0,8|2026089,9,2,2|2026090,8,1,6|2026091,5,3,7|2026092,8,7,0|2026093,5,1,8|2026094,4,1,8|2026095,0,2,2|2026096,6,8,9|2026097,8,1,8|2026098,5,1,3|2026099,8,7,7|2026100,4,1,4|2026101,5,8,4|2026102,4,2,0|2026103,6,6,1|2026104,4,8,2|2026105,6,3,1|2026106,9,2,8|2026107,2,7,8|2026108,6,7,1|2026109,1,9,5|2026110,3,7,9|2026111,8,6,3|2026112,0,6,5|2026113,0,4,0|2026114,8,6,4|2026115,5,8,1|2026116,0,2,0|2026117,4,1,1|2026118,1,3,2|2026119,1,1,2|2026120,7,3,4|2026121,3,9,3|2026122,3,4,6|2026123,2,0,0|2026124,2,8,0|2026125,9,5,4|2026126,8,4,6|2026127,7,0,0|2026128,7,7,6|2026129,0,2,3|2026130,2,6,7|2026131,5,9,8|2026132,7,5,6|2026133,0,8,0|2026134,6,5,4|2026135,4,8,7|2026136,8,8,9|2026137,1,6,5|2026138,7,9,0|2026139,2,8,6|2026140,2,8,5|2026141,3,9,7|2026142,8,9,4|2026143,3,7,6|2026144,7,2,6|2026145,2,7,9|2026146,4,6,4|2026147,7,1,2|2026148,4,0,8|2026149,6,9,6|2026150,7,2,0|2026151,6,3,1|2026152,2,2,0|2026153,8,8,7|2026154,3,7,7|2026155,4,0,9|2026156,1,6,2|2026157,3,2,7|2026158,1,7,8|2026159,9,9,5|2026160,3,3,2|2026161,5,2,9|2026162,5,8,5|2026163,5,3,7|2026164,6,9,0|2026165,4,2,4|2026166,9,0,0|2026167,6,3,1|2026168,1,3,0|2026169,8,3,2|2026170,8,0,5|2026171,1,3,4|2026172,4,4,5|2026173,6,7,7|2026174,6,1,8|2026175,4,2,1|2026176,2,6,9|2026177,8,0,8|2026178,2,6,6|2026179,9,9,3|2026180,5,2,0|2026181,8,1,8|2026182,6,6,2|2026183,9,2,3|2026184,9,0,2|2026185,3,9,7|2026186,0,4,5|2026187,0,2,3|2026188,9,6,9|2026189,5,5,8|2026190,0,2,6|2026191,9,0,6|2026192,4,2,5|2026193,2,5,4|2026194,2,8,3|2026195,2,7,5|2026196,4,1,9|2026197,2,3,2|2026198,6,8,5|2026199,5,9,1|2026200,9,1,2|2026201,3,2,1|2026202,9,8,8|2026203,4,3,5|2026204,9,7,8|2026205,8,1,4|2026206,9,4,2|2026207,4,1,5|2026208,6,3,2|2026209,2,8,9|2026210,7,5,5|2026211,7,0,8|2026212,5,6,1|2026213,8,7,2|2026214,5,4,5|2026215,1,7,2|2026216,9,3,5|2026217,8,8,2|2026218,3,8,2|2026219,2,2,5|2026220,3,7,3|2026221,2,9,6|2026222,3,8,0|2026223,9,4,8|2026224,8,6,2|2026225,5,5,5|2026226,8,5,1|2026227,5,2,2|2026228,3,9,9|2026229,8,2,8|2026230,0,6,6|2026231,7,3,3|2026232,6,5,8|2026233,9,7,0|2026234,6,9,5|2026235,2,1,9|2026236,0,4,7|2026237,8,5,4|2026238,8,9,9|2026239,0,0,2|2026240,9,8,1|2026241,0,0,2|2026242,5,5,5|2026243,2,1,9|2026244,6,5,4|2026245,5,4,9|2026246,9,8,2|2026247,6,0,9|2026248,8,7,6|2026249,6,8,9|2026250,9,5,4|2026251,7,7,7|2026252,0,9,2|2026253,0,3,4|2026254,8,5,0|2026255,6,9,9|2026256,0,5,1|2026257,4,8,6|2026258,6,3,5|2026259,7,3,1|2026260,6,1,9|2026261,5,1,1|2026262,3,4,7|2026263,9,8,7|2026264,1,1,9|2026265,1,6,1|2026266,3,4,6|2026267,8,5,7|2026268,8,9,0|2026269,3,4,1|2026270,0,8,4|2026271,2,8,0|2026272,0,1,5|2026273,9,0,2|2026274,8,2,3|2026275,2,8,7|2026276,9,6,0|2026277,5,6,8|2026278,6,6,6|2026279,7,9,1|2026280,4,3,5|2026281,8,1,3|2026282,3,0,0|2026283,2,0,2|2026284,1,7,6|2026285,9,3,2|2026286,1,9,2|2026287,1,2,1|2026288,6,1,2|2026289,8,4,3|2026290,7,3,5|2026291,0,8,6|2026292,9,9,3|2026293,1,8,5|2026294,2,6,1|2026295,7,4,1|2026296,9,0,7|2026297,1,2,3|2026298,0,8,5|2026299,3,8,2|2026300,1,9,0|2026301,8,4,9|2026302,4,2,8|2026303,0,6,9|2026304,8,2,3|2026305,2,0,0|2026306,4,3,2|2026307,6,0,1|2026308,0,4,1|2026309,1,5,6|2026310,3,1,8|2026311,8,1,5|2026312,4,0,8|2026313,3,4,6|2026314,5,8,4|2026315,7,6,6|2026316,1,4,5|2026317,3,0,0|2026318,2,2,6|2026319,5,6,7"""
+    data_list = []
+    for item in raw.split('|'):
+        parts = item.split(',')
+        data_list.append({'issue': parts[0], 'bai': int(parts[1]), 'shi': int(parts[2]), 'ge': int(parts[3])})
+    return pd.DataFrame(data_list)
+
+# ==================== 侧边栏：数据管理 ====================
 with st.sidebar:
     st.header("📡 论坛大神数据监控")
     master_kill_b = st.text_input("大神百位杀码 (如 3,7)", "")
@@ -195,7 +206,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.header("📁 基础数据管理")
-    uploaded_file = st.file_uploader("上传您的 Excel/CSV", type=['xlsx', 'csv'])
+    uploaded_file = st.file_uploader("上传您的 Excel/CSV (覆盖内置)", type=['xlsx', 'csv'])
     if uploaded_file is not None:
         try:
             if uploaded_file.name.endswith('.csv'): df = pd.read_csv(uploaded_file)
@@ -210,7 +221,7 @@ with st.sidebar:
                 df.columns = ['issue', 'bai', 'shi', 'ge']
                 df['issue'] = df['issue'].astype(str)
                 st.session_state['data_ready'] = df.sort_values('issue').reset_index(drop=True)
-                st.success(f"成功加载 {len(df)} 期！")
+                st.success(f"成功覆盖加载 {len(df)} 期！")
             else: st.error("表格格式不匹配。")
         except Exception as e: st.error(f"读取错误: {e}")
 
@@ -223,15 +234,6 @@ with st.sidebar:
             st.session_state['data_ready'] = pd.concat([current_df, new_row], ignore_index=True).drop_duplicates(subset=['issue']).sort_values('issue').reset_index(drop=True)
             st.success(f"已追加！")
 
-@st.cache_data
-def load_builtin_data():
-    raw = """2026312,4,0,8|2026313,3,4,6|2026314,5,8,4|2026315,7,6,6|2026316,1,4,5|2026317,3,0,0|2026318,2,2,6|2026319,5,6,7"""
-    data_list = []
-    for item in raw.split('|'):
-        parts = item.split(',')
-        data_list.append({'issue': parts[0], 'bai': int(parts[1]), 'shi': int(parts[2]), 'ge': int(parts[3])})
-    return pd.DataFrame(data_list)
-
 if 'data_ready' not in st.session_state: st.session_state['data_ready'] = load_builtin_data()
 df = st.session_state['data_ready']
 
@@ -240,143 +242,178 @@ records = df.to_dict('records')
 latest = records[-1]
 st.write(f"📊 **当前数据：** {len(records)} 期 | **最新：** `{latest['issue']} 开 {latest['bai']}{latest['shi']}{latest['ge']}`")
 
+# 模式选择
 st.markdown("### 分析模式")
 col_m1, col_m2 = st.columns([3, 1])
-with col_m1: mode = st.radio("走势类型：", ["综合", "单期", "双期"], horizontal=True)
-with col_m2: st.write("") 
+with col_m1: mode = st.radio("走势类型：", ["综合", "单期", "双期", "十天一选(尾)"], horizontal=True)
+with col_m2: ten_tail = st.selectbox("十天一选尾数", [str(i) for i in range(10)]) if mode == "十天一选(尾)" else None
 
-# ==================== 号码胆组 (区间范围版) ====================
+# 过滤条件
 with st.expander("🎯 号码胆组精准过滤 (支持去重与范围)", expanded=False):
     selected_nums = st.multiselect("点击选择号码胆组:", options=list(range(10)), default=[])
     col_t1, col_t2 = st.columns([2, 1])
     with col_t1: hit_range = st.slider("允许命中的个数范围 (最少 - 最多):", min_value=0, max_value=3, value=(1, 1))
     with col_t2: unique_only = st.checkbox("重复算1个 (去重)", value=True)
 
-# ==================== 杀号与过滤 ====================
 with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     st.markdown("**【定位杀号】** (精准到位置)")
     col_k1, col_k2, col_k3 = st.columns(3)
     with col_k1: kill_b = st.text_input("杀百位", "")
     with col_k2: kill_s = st.text_input("杀十位", "")
     with col_k3: kill_g = st.text_input("杀个位", "")
-    
     st.markdown("**【全局通杀】** (不论位置，包含即杀)")
     kill_all = st.text_input("输入通杀数字 (如 0,9)", "")
-    
     st.markdown("**【其他过滤】**")
     col_o1, col_o2, col_o3 = st.columns(3)
     with col_o1: hezhi = st.text_input("和值范围 (如 9-18)", "")
     with col_o2: hewei = st.text_input("合尾 (如 1,4,7)", "")
     with col_o3: baoxing = st.text_input("包星 (如 3,*,8)", "")
 
-if st.button("🚀 开始融合预测", use_container_width=True, type="primary"):
-    if mode == "单期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 != 0]
-    elif mode == "双期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 == 0]
-    else: window = records
-    
+# 核心分析函数
+def run_analysis(window, is_ten, mode_key):
     series_b = [r['bai'] for r in window]; series_s = [r['shi'] for r in window]; series_g = [r['ge'] for r in window]
     history_sums = [r['bai'] + r['shi'] + r['ge'] for r in window]
     
-    # 基础定位
-    bai_c = four_charts_candidates(series_b)
-    shi_c = four_charts_candidates(series_s)
-    ge_c = four_charts_candidates(series_g)
+    companion_hints = detect_companion_numbers(series_b, series_s, series_g)
+    package_hints = detect_package_numbers(series_b, series_s, series_g)
+    lianjin_hints = detect_lianjin_patterns(series_b, series_s, series_g)
+    intl_hints = detect_international_flow(series_b, series_s, series_g)
+    next_hints = detect_next_number_mapping(series_b, series_s, series_g)
+    group_hints = detect_group_patterns([x for r in window[-5:] for x in [r['bai'], r['shi'], r['ge']]])
+    pair_hints = detect_pair_patterns(series_b, series_s, series_g)
+    
+    hot_b = detect_equidistant_hot(series_b); hot_s = detect_equidistant_hot(series_s); hot_g = detect_equidistant_hot(series_g)
+    
+    hints_b = {'companion': companion_hints, 'package': package_hints, 'hot': hot_b, 'lianjin': lianjin_hints['bai'], 'intl': intl_hints['bai'], 'next_num': next_hints['bai'], 'group': group_hints, 'pair': pair_hints['bai']}
+    hints_s = {'companion': companion_hints, 'package': package_hints, 'hot': hot_s, 'lianjin': lianjin_hints['shi'], 'intl': intl_hints['shi'], 'next_num': next_hints['shi'], 'group': group_hints, 'pair': pair_hints['shi']}
+    hints_g = {'companion': companion_hints, 'package': package_hints, 'hot': hot_g, 'lianjin': lianjin_hints['ge'], 'intl': intl_hints['ge'], 'next_num': next_hints['ge'], 'group': group_hints, 'pair': pair_hints['ge']}
+    
+    bai_c = four_charts_candidates(series_b, is_ten_day=is_ten, hints_dict=hints_b)
+    shi_c = four_charts_candidates(series_s, is_ten_day=is_ten, hints_dict=hints_s)
+    ge_c = four_charts_candidates(series_g, is_ten_day=is_ten, hints_dict=hints_g)
     group_pool = sorted(list(set(bai_c + shi_c + ge_c)))
     
-    st.subheader("🎯 四张图综合定位")
-    st.info(f"**百位：** {bai_c} | **十位：** {shi_c} | **个位：** {ge_c}")
-    st.success(f"**核心池：** {group_pool} (共 {len(group_pool)} 码)")
-    
-    # 【回归的灵魂】和值与和尾
-    mode_key = 'odd' if mode == '单期' else 'even' if mode == '双期' else 'all'
     tail_targets = detect_tail_resonance(history_sums, mode_key)
     sum_targets = detect_sum_value_advanced(history_sums, mode_key)
     cross_hits = [s for s in sum_targets if (s % 10) in tail_targets]
-
-    st.markdown("### ⚡ 降维打击与终极交叉验证")
-    st.write(f"**和尾多重形态共振锁定：** `{tail_targets}`")
-    st.write(f"**射线交汇锁定顶点和值：** `{sum_targets}`")
-    if cross_hits: st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{cross_hits}`")
-    else: st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
-
-    # 【回归的灵魂】AB方案反推
-    st.markdown("### 💡 实战定二抓一（包星）与反推")
-    if len(bai_c) >= 2 and len(ge_c) >= 2:
-        b1, g1 = bai_c[0], ge_c[0]; b2, s1 = bai_c[1], shi_c[0]
-        found = False
-        if sum_targets:
-            for core_sum in sum_targets:
-                cal_shi = core_sum - b1 - g1
-                if 0 <= cal_shi <= 9:
-                    st.write(f"🔮 **方案A反推**：假设和值为 `{core_sum}`，百位定 `{b1}`，个位定 `{g1}` ➡️ 十位必为：**`{cal_shi}`**")
-                    found = True; break
-            if not found: st.write("⚠️ 方案A当前无法完美反推。")
-        st.write(f"👉 **推荐包星方案：** 方案A（百`{b1}` + 个`{g1}`） 或 方案B（百`{b2}` + 十`{s1}`）")
-
-    # 开始过滤
-    combos = list(itertools.product(group_pool, repeat=3))
     
-    st.markdown("### 🛡️ 过滤执行报告")
-    
-    # 1. 论坛大神数据
-    if master_kill_b:
-        mk = parse_nums(master_kill_b); before = len(combos); combos = [c for c in combos if c[0] not in mk]
-        st.write(f"🔻 大神百位杀码 `{mk}`：剔除 {before - len(combos)} 注")
-    if master_fix5_b:
-        mf = parse_nums(master_fix5_b); before = len(combos); combos = [c for c in combos if c[0] in mf]
-        st.write(f"🔒 大神百位5码 `{mf}`：剩余 {len(combos)} 注")
-    if master_dantuo:
-        md = parse_nums(master_dantuo); before = len(combos); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
-        st.write(f"🎯 大神双胆 `{md}` (至少中1)：剩余 {len(combos)} 注")
+    return bai_c, shi_c, ge_c, group_pool, tail_targets, sum_targets, cross_hits
 
-    # 2. 号码胆组
-    if selected_nums:
-        before = len(combos); target_set = set(selected_nums); new_combos = []
-        min_hit, max_hit = hit_range
-        for c in combos:
-            actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
-            if min_hit <= actual_hit <= max_hit: new_combos.append(c)
-        combos = new_combos
-        st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{min_hit}-{max_hit}` 个)：剩余 {len(combos)} 注")
+tab1, tab2 = st.tabs(["🚀 本期预测", "🔍 批量回测20期"])
 
-    # 3. 定位杀号
-    kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
-    if kb: combos = [c for c in combos if c[0] not in kb]
-    if ks: combos = [c for c in combos if c[1] not in ks]
-    if kg: combos = [c for c in combos if c[2] not in kg]
-    
-    # 4. 全局通杀
-    ka = parse_nums(kill_all)
-    if ka:
-        before = len(combos); combos = [c for c in combos if not any(x in ka for x in c)]
-        st.write(f"💀 **全局通杀** `{ka}` (包含即杀)：剔除 {before - len(combos)} 注")
+with tab1:
+    if st.button("🚀 开始融合预测", use_container_width=True, type="primary"):
+        if mode == "单期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 != 0]
+        elif mode == "双期": window = [r for r in records if int(str(r['issue'])[-1]) % 2 == 0]
+        elif mode == "十天一选(尾)": window = [r for r in records if str(r['issue'])[-1] == ten_tail]
+        else: window = records
         
-    # 5. 和值/合尾/包星
-    hz_set = parse_hezhi_range(hezhi); hw_set = parse_nums(hewei)
-    if hz_set: combos = [c for c in combos if sum(c) in hz_set]
-    if hw_set: combos = [c for c in combos if (sum(c) % 10) in hw_set]
-    if baoxing:
-        try:
-            pats = baoxing.replace('，', ',').split(',')
-            def match_bx(c):
-                for p in pats:
-                    if p == "*": continue
-                    p = p.strip()
-                    if len(p) == 3 and (p[0] == '*' or int(p[0]) == c[0]) and (p[1] == '*' or int(p[1]) == c[1]) and (p[2] == '*' or int(p[2]) == c[2]): return True
-                return False
-            combos = [c for c in combos if match_bx(c)]
-        except: pass
+        is_ten = mode.startswith("十天")
+        mode_key = 'odd' if mode == '单期' else 'even' if mode == '双期' else f'ten_day_{ten_tail}' if mode == '十天一选(尾)' else 'all'
+        
+        bai_c, shi_c, ge_c, group_pool, tail_targets, sum_targets, cross_hits = run_analysis(window, is_ten, mode_key)
+        
+        st.subheader("🎯 四张图综合定位")
+        st.info(f"**百位：** {bai_c} | **十位：** {shi_c} | **个位：** {ge_c}")
+        st.success(f"**核心池：** {group_pool} (共 {len(group_pool)} 码)")
+        
+        st.markdown("### ⚡ 降维打击与终极交叉验证")
+        st.write(f"**和尾多重形态共振锁定：** `{tail_targets}`")
+        st.write(f"**射线交汇锁定顶点和值：** `{sum_targets}`")
+        if cross_hits: st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{cross_hits}`")
+        else: st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
 
-    # 提取组选
-    group_combos = sorted(list(set(tuple(sorted(c)) for c in combos)), key=lambda x: (x[0], x[1], x[2]))
-    
-    st.subheader("🔥 最终收口结果")
-    col_r1, col_r2 = st.columns([1, 1])
-    with col_r1:
-        st.markdown(f"#### 🎲 纯组选（{len(group_combos)} 注）")
-        st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in group_combos[:100]]))
-        if len(group_combos) > 100: st.caption("(仅展示前 100 注)")
-    with col_r2:
-        st.markdown(f"#### 💠 直选大底（{len(combos)} 注）")
-        st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in combos[:100]]))
-        if len(combos) > 100: st.caption("(仅展示前 100 注)")
+        st.markdown("### 💡 实战定二抓一（包星）与反推")
+        if len(bai_c) >= 2 and len(ge_c) >= 2:
+            b1, g1 = bai_c[0], ge_c[0]; b2, s1 = bai_c[1], shi_c[0]
+            found = False
+            if sum_targets:
+                for core_sum in sum_targets:
+                    cal_shi = core_sum - b1 - g1
+                    if 0 <= cal_shi <= 9:
+                        st.write(f"🔮 **方案A反推**：假设和值为 `{core_sum}`，百位定 `{b1}`，个位定 `{g1}` ➡️ 十位必为：**`{cal_shi}`**")
+                        found = True; break
+                if not found: st.write("⚠️ 方案A当前无法完美反推。")
+            st.write(f"👉 **推荐包星方案：** 方案A（百`{b1}` + 个`{g1}`） 或 方案B（百`{b2}` + 十`{s1}`）")
+
+        combos = list(itertools.product(group_pool, repeat=3))
+        
+        st.markdown("### 🛡️ 过滤执行报告")
+        if master_kill_b:
+            mk = parse_nums(master_kill_b); before = len(combos); combos = [c for c in combos if c[0] not in mk]
+            st.write(f"🔻 大神百位杀码 `{mk}`：剔除 {before - len(combos)} 注")
+        if master_fix5_b:
+            mf = parse_nums(master_fix5_b); before = len(combos); combos = [c for c in combos if c[0] in mf]
+            st.write(f"🔒 大神百位5码 `{mf}`：剩余 {len(combos)} 注")
+        if master_dantuo:
+            md = parse_nums(master_dantuo); before = len(combos); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
+            st.write(f"🎯 大神双胆 `{md}` (至少中1)：剩余 {len(combos)} 注")
+
+        if selected_nums:
+            before = len(combos); target_set = set(selected_nums); new_combos = []
+            min_hit, max_hit = hit_range
+            for c in combos:
+                actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
+                if min_hit <= actual_hit <= max_hit: new_combos.append(c)
+            combos = new_combos
+            st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{min_hit}-{max_hit}` 个)：剩余 {len(combos)} 注")
+
+        kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
+        if kb: combos = [c for c in combos if c[0] not in kb]
+        if ks: combos = [c for c in combos if c[1] not in ks]
+        if kg: combos = [c for c in combos if c[2] not in kg]
+        
+        ka = parse_nums(kill_all)
+        if ka:
+            before = len(combos); combos = [c for c in combos if not any(x in ka for x in c)]
+            st.write(f"💀 **全局通杀** `{ka}` (包含即杀)：剔除 {before - len(combos)} 注")
+            
+        hz_set = parse_hezhi_range(hezhi); hw_set = parse_nums(hewei)
+        if hz_set: combos = [c for c in combos if sum(c) in hz_set]
+        if hw_set: combos = [c for c in combos if (sum(c) % 10) in hw_set]
+        if baoxing:
+            try:
+                pats = baoxing.replace('，', ',').split(',')
+                def match_bx(c):
+                    for p in pats:
+                        if p == "*": continue
+                        p = p.strip()
+                        if len(p) == 3 and (p[0] == '*' or int(p[0]) == c[0]) and (p[1] == '*' or int(p[1]) == c[1]) and (p[2] == '*' or int(p[2]) == c[2]): return True
+                    return False
+                combos = [c for c in combos if match_bx(c)]
+            except: pass
+
+        group_combos = sorted(list(set(tuple(sorted(c)) for c in combos)), key=lambda x: (x[0], x[1], x[2]))
+        
+        st.subheader("🔥 最终收口结果")
+        col_r1, col_r2 = st.columns([1, 1])
+        with col_r1:
+            st.markdown(f"#### 🎲 纯组选（{len(group_combos)} 注）")
+            st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in group_combos[:100]]))
+            if len(group_combos) > 100: st.caption("(仅展示前 100 注)")
+        with col_r2:
+            st.markdown(f"#### 💠 直选大底（{len(combos)} 注）")
+            st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in combos[:100]]))
+            if len(combos) > 100: st.caption("(仅展示前 100 注)")
+
+with tab2:
+    st.write("点击下方按钮，回测最近 20 期在当前模式下的命中率。")
+    if st.button("开始回测 20 期", type="primary"):
+        hit_b, hit_s, hit_g, hit_pool, total = 0, 0, 0, 0, 0
+        for i in range(max(30, len(records) - 21), len(records) - 1):
+            row = records[i]; actual = records[i+1]
+            res = run_analysis(records[:i+1], False, 'all')
+            b_c, s_c, g_c, g_pool = res[0], res[1], res[2], res[3]
+            
+            if actual['bai'] in b_c: hit_b += 1
+            if actual['shi'] in s_c: hit_s += 1
+            if actual['ge'] in g_c: hit_g += 1
+            if actual['bai'] in g_pool and actual['shi'] in g_pool and actual['ge'] in g_pool: hit_pool += 1
+            total += 1
+            
+        st.success("回测完成！")
+        st.write(f"🔍 **近 {total} 期回测结果 [综合模式]：**")
+        st.write(f"- 百位命中：**{hit_b}** 次")
+        st.write(f"- 十位命中：**{hit_s}** 次")
+        st.write(f"- 个位命中：**{hit_g}** 次")
+        st.write(f"- 核心池全中（圈中）：**{hit_pool}/{total}** 次 ({(hit_pool/total)*100:.1f}%)")
