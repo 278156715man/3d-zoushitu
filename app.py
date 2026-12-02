@@ -8,9 +8,9 @@ import io
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
 st.title("🎯 3D 3+1 定位法 (终极通杀版)")
-st.caption("V43.0 | 支持论坛数据 + 去重胆组 + 定位杀 + 全局通杀")
+st.caption("V44.0 | 支持区间胆组(0-3个) + 全局通杀 + 论坛数据")
 
-# ==================== 核心算法区 (为了精简篇幅，直接复用之前的压缩版) ====================
+# ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
 def cousin_numbers(n): return [(n - 2) % 10, (n + 2) % 10]
 def same_road(n):
@@ -246,13 +246,17 @@ col_m1, col_m2 = st.columns([3, 1])
 with col_m1: mode = st.radio("走势类型：", ["综合", "单期", "双期"], horizontal=True)
 with col_m2: st.write("") 
 
-# ==================== 号码胆组 (类似缩水软件的UI) ====================
-with st.expander("🎯 号码胆组精准过滤 (支持去重)", expanded=False):
-    st.markdown("请选择一组号码，并设定它们在开奖号中出现的次数。")
+# ==================== 号码胆组 (区间范围版) ====================
+with st.expander("🎯 号码胆组精准过滤 (支持去重与范围)", expanded=False):
+    st.markdown("请选择一组号码，并设定它们在开奖号中出现的次数**范围**。")
     selected_nums = st.multiselect("点击选择号码胆组:", options=list(range(10)), default=[])
-    col_t1, col_t2 = st.columns(2)
-    with col_t1: hit_count = st.selectbox("要求出现的个数:", [1, 2, 3, 0], index=0)
-    with col_t2: unique_only = st.checkbox("重复数字算一个（去重）", value=True, help="勾选后：112 中包含 1,2（算2个）。")
+    
+    col_t1, col_t2 = st.columns([2, 1])
+    with col_t1: 
+        # 【核心改动】使用 slider 让用户拖动选择区间
+        hit_range = st.slider("允许命中的个数范围 (最少 - 最多):", min_value=0, max_value=3, value=(1, 1), help="例如选 0 到 1，代表只要包含其中0个或1个都行。")
+    with col_t2: 
+        unique_only = st.checkbox("重复算1个 (去重)", value=True, help="勾选后：112 中包含 1,2（算2个）。")
 
 # ==================== 杀号与过滤 (清晰分类) ====================
 with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
@@ -303,15 +307,19 @@ if st.button("🚀 开始融合预测", use_container_width=True, type="primary"
         md = parse_nums(master_dantuo); before = len(combos); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
         st.write(f"🎯 大神双胆 `{md}` (至少中1)：剩余 {len(combos)} 注")
 
-    # 2. 号码胆组
+    # 2. 号码胆组 (区间匹配逻辑)
     if selected_nums:
         before = len(combos); target_set = set(selected_nums); new_combos = []
+        min_hit, max_hit = hit_range
+        
         for c in combos:
             actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
-            if hit_count == 0 and actual_hit == 0: new_combos.append(c)
-            elif actual_hit == hit_count: new_combos.append(c)
+            # 只要命中数在区间范围内，就保留
+            if min_hit <= actual_hit <= max_hit: 
+                new_combos.append(c)
+                
         combos = new_combos
-        st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{hit_count}` 个)：剩余 {len(combos)} 注")
+        st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{min_hit}-{max_hit}` 个)：剩余 {len(combos)} 注")
 
     # 3. 定位杀号
     kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
@@ -319,11 +327,10 @@ if st.button("🚀 开始融合预测", use_container_width=True, type="primary"
     if ks: combos = [c for c in combos if c[1] not in ks]
     if kg: combos = [c for c in combos if c[2] not in kg]
     
-    # 4. 【核心新增】全局通杀 (不论位置，只要带就杀)
+    # 4. 全局通杀
     ka = parse_nums(kill_all)
     if ka:
-        before = len(combos)
-        combos = [c for c in combos if not any(x in ka for x in c)]
+        before = len(combos); combos = [c for c in combos if not any(x in ka for x in c)]
         st.write(f"💀 **全局通杀** `{ka}` (包含即杀)：剔除 {before - len(combos)} 注")
         
     # 5. 和值/合尾/包星
