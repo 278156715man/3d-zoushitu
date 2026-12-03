@@ -8,7 +8,7 @@ import io
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
 st.title("🎯 3D 3+1 定位法 (终极闭环版)")
-st.caption("V49.0 | 内置319期 + 全量推演 + 所有过滤 + 预测复盘库")
+st.caption("V51.0 | 内置319期 + 全量推演 + 所有过滤(含跨度) + 完美预测复盘库")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -233,8 +233,10 @@ with st.sidebar:
             st.session_state['data_ready'] = pd.concat([current_df, new_row], ignore_index=True).drop_duplicates(subset=['issue']).sort_values('issue').reset_index(drop=True)
             st.success(f"已追加！")
 
+# 初始化 session_state
 if 'data_ready' not in st.session_state: st.session_state['data_ready'] = load_builtin_data()
 if 'history_records' not in st.session_state: st.session_state['history_records'] = []
+if 'current_result' not in st.session_state: st.session_state['current_result'] = None
 
 df = st.session_state['data_ready']
 
@@ -260,13 +262,16 @@ with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     with col_k1: kill_b = st.text_input("杀百位", "")
     with col_k2: kill_s = st.text_input("杀十位", "")
     with col_k3: kill_g = st.text_input("杀个位", "")
+    
     st.markdown("**【全局通杀】** (不论位置，包含即杀)")
     kill_all = st.text_input("输入通杀数字 (如 0,9)", "")
+    
     st.markdown("**【其他过滤】**")
-    col_o1, col_o2, col_o3 = st.columns(3)
+    col_o1, col_o2, col_o3, col_o4 = st.columns(4) # 扩展为4列以容纳跨度
     with col_o1: hezhi = st.text_input("和值范围 (如 9-18)", "")
     with col_o2: hewei = st.text_input("合尾 (如 1,4,7)", "")
-    with col_o3: baoxing = st.text_input("包星 (如 3,*,8)", "")
+    with col_o3: kuadu = st.text_input("跨度范围 (如 3-7)", "") # 新增跨度
+    with col_o4: baoxing = st.text_input("包星 (如 3,*,8)", "")
 
 def run_analysis(window, is_ten, mode_key):
     series_b = [r['bai'] for r in window]; series_s = [r['shi'] for r in window]; series_g = [r['ge'] for r in window]
@@ -311,50 +316,22 @@ with tab1:
         
         bai_c, shi_c, ge_c, group_pool, tail_targets, sum_targets, cross_hits = run_analysis(window, is_ten, mode_key)
         
-        st.subheader("🎯 四张图综合定位")
-        st.info(f"**百位：** {bai_c} | **十位：** {shi_c} | **个位：** {ge_c}")
-        st.success(f"**核心池：** {group_pool} (共 {len(group_pool)} 码)")
-        
-        st.markdown("### ⚡ 降维打击与终极交叉验证")
-        st.write(f"**和尾多重形态共振锁定：** `{tail_targets}`")
-        st.write(f"**射线交汇锁定顶点和值：** `{sum_targets}`")
-        if cross_hits: st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{cross_hits}`")
-        else: st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
-
-        st.markdown("### 💡 实战定二抓一（包星）与反推")
-        if len(bai_c) >= 2 and len(ge_c) >= 2:
-            b1, g1 = bai_c[0], ge_c[0]; b2, s1 = bai_c[1], shi_c[0]
-            found = False
-            if sum_targets:
-                for core_sum in sum_targets:
-                    cal_shi = core_sum - b1 - g1
-                    if 0 <= cal_shi <= 9:
-                        st.write(f"🔮 **方案A反推**：假设和值为 `{core_sum}`，百位定 `{b1}`，个位定 `{g1}` ➡️ 十位必为：**`{cal_shi}`**")
-                        found = True; break
-                if not found: st.write("⚠️ 方案A当前无法完美反推。")
-            st.write(f"👉 **推荐包星方案：** 方案A（百`{b1}` + 个`{g1}`） 或 方案B（百`{b2}` + 十`{s1}`）")
-
+        # 基础过滤计算
         combos = list(itertools.product(group_pool, repeat=3))
-        
-        st.markdown("### 🛡️ 过滤执行报告")
         if master_kill_b:
-            mk = parse_nums(master_kill_b); before = len(combos); combos = [c for c in combos if c[0] not in mk]
-            st.write(f"🔻 大神百位杀码 `{mk}`：剔除 {before - len(combos)} 注")
+            mk = parse_nums(master_kill_b); combos = [c for c in combos if c[0] not in mk]
         if master_fix5_b:
-            mf = parse_nums(master_fix5_b); before = len(combos); combos = [c for c in combos if c[0] in mf]
-            st.write(f"🔒 大神百位5码 `{mf}`：剩余 {len(combos)} 注")
+            mf = parse_nums(master_fix5_b); combos = [c for c in combos if c[0] in mf]
         if master_dantuo:
-            md = parse_nums(master_dantuo); before = len(combos); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
-            st.write(f"🎯 大神双胆 `{md}` (至少中1)：剩余 {len(combos)} 注")
-
+            md = parse_nums(master_dantuo); combos = [c for c in combos if len(set(c) & set(md)) >= 1]
+        
         if selected_nums:
-            before = len(combos); target_set = set(selected_nums); new_combos = []
+            target_set = set(selected_nums); new_combos = []
             min_hit, max_hit = hit_range
             for c in combos:
                 actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
                 if min_hit <= actual_hit <= max_hit: new_combos.append(c)
             combos = new_combos
-            st.write(f"🎯 **号码胆组** (选 `{selected_nums}`，要求 `{min_hit}-{max_hit}` 个)：剩余 {len(combos)} 注")
 
         kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
         if kb: combos = [c for c in combos if c[0] not in kb]
@@ -362,13 +339,17 @@ with tab1:
         if kg: combos = [c for c in combos if c[2] not in kg]
         
         ka = parse_nums(kill_all)
-        if ka:
-            before = len(combos); combos = [c for c in combos if not any(x in ka for x in c)]
-            st.write(f"💀 **全局通杀** `{ka}` (包含即杀)：剔除 {before - len(combos)} 注")
+        if ka: combos = [c for c in combos if not any(x in ka for x in c)]
             
         hz_set = parse_hezhi_range(hezhi); hw_set = parse_nums(hewei)
         if hz_set: combos = [c for c in combos if sum(c) in hz_set]
         if hw_set: combos = [c for c in combos if (sum(c) % 10) in hw_set]
+        
+        # ==================== 跨度过滤 ====================
+        kd_set = parse_hezhi_range(kuadu)
+        if kd_set: combos = [c for c in combos if (max(c) - min(c)) in kd_set]
+        # ====================================================
+
         if baoxing:
             try:
                 pats = baoxing.replace('，', ',').split(',')
@@ -383,35 +364,73 @@ with tab1:
 
         group_combos = sorted(list(set(tuple(sorted(c)) for c in combos)), key=lambda x: (x[0], x[1], x[2]))
         
+        # 将本次结果打包存入 session_state
+        st.session_state['current_result'] = {
+            'last': latest,
+            'mode': mode,
+            'bai_c': bai_c, 'shi_c': shi_c, 'ge_c': ge_c,
+            'group_pool': group_pool,
+            'tail_targets': tail_targets, 'sum_targets': sum_targets, 'cross_hits': cross_hits,
+            'group_combos': group_combos, 'combos': combos
+        }
+        
+    # 渲染结果区
+    if st.session_state['current_result'] is not None:
+        res = st.session_state['current_result']
+        
+        st.subheader("🎯 四张图综合定位")
+        st.info(f"**百位：** {res['bai_c']} | **十位：** {res['shi_c']} | **个位：** {res['ge_c']}")
+        st.success(f"**核心池：** {res['group_pool']} (共 {len(res['group_pool'])} 码)")
+        
+        st.markdown("### ⚡ 降维打击与终极交叉验证")
+        st.write(f"**和尾多重形态共振锁定：** `{res['tail_targets']}`")
+        st.write(f"**射线交汇锁定顶点和值：** `{res['sum_targets']}`")
+        if res['cross_hits']: st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{res['cross_hits']}`")
+        else: st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
+
+        st.markdown("### 💡 实战定二抓一（包星）与反推")
+        if len(res['bai_c']) >= 2 and len(res['ge_c']) >= 2:
+            b1, g1 = res['bai_c'][0], res['ge_c'][0]; b2, s1 = res['bai_c'][1], res['shi_c'][0]
+            found = False
+            if res['sum_targets']:
+                for core_sum in res['sum_targets']:
+                    cal_shi = core_sum - b1 - g1
+                    if 0 <= cal_shi <= 9:
+                        st.write(f"🔮 **方案A反推**：假设和值为 `{core_sum}`，百位定 `{b1}`，个位定 `{g1}` ➡️ 十位必为：**`{cal_shi}`**")
+                        found = True; break
+                if not found: st.write("⚠️ 方案A当前无法完美反推。")
+            st.write(f"👉 **推荐包星方案：** 方案A（百`{b1}` + 个`{g1}`） 或 方案B（百`{b2}` + 十`{s1}`）")
+
         st.subheader("🔥 最终收口结果")
         col_r1, col_r2 = st.columns([1, 1])
         with col_r1:
-            st.markdown(f"#### 🎲 纯组选（{len(group_combos)} 注）")
-            st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in group_combos[:100]]))
-            if len(group_combos) > 100: st.caption("(仅展示前 100 注)")
+            st.markdown(f"#### 🎲 纯组选（{len(res['group_combos'])} 注）")
+            st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in res['group_combos'][:100]]))
+            if len(res['group_combos']) > 100: st.caption("(仅展示前 100 注)")
         with col_r2:
-            st.markdown(f"#### 💠 直选大底（{len(combos)} 注）")
-            st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in combos[:100]]))
-            if len(combos) > 100: st.caption("(仅展示前 100 注)")
+            st.markdown(f"#### 💠 直选大底（{len(res['combos'])} 注）")
+            st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in res['combos'][:100]]))
+            if len(res['combos']) > 100: st.caption("(仅展示前 100 注)")
 
-        # ==================== 核心新增：保存复盘 ====================
+        # ==================== 完美保存逻辑 ====================
         if st.button("💾 保存本期预测结果到复盘库", type="secondary", use_container_width=True):
             save_data = {
                 "预测时间": pd.Timestamp.now().strftime("%m-%d %H:%M"),
-                "上期开奖": f"{latest['issue']}({latest['bai']}{latest['shi']}{latest['ge']})",
-                "模式": mode,
-                "百位": str(bai_c),
-                "十位": str(shi_c),
-                "个位": str(ge_c),
-                "核心池": str(group_pool),
-                "共振和尾": str(tail_targets),
-                "和值": str(sum_targets),
-                "交叉验证": str(cross_hits) if cross_hits else "无",
-                "组选注数": len(group_combos),
-                "直选注数": len(combos)
+                "上期开奖": f"{res['last']['issue']}({res['last']['bai']}{res['last']['shi']}{res['last']['ge']})",
+                "模式": res['mode'],
+                "百位": str(res['bai_c']),
+                "十位": str(res['shi_c']),
+                "个位": str(res['ge_c']),
+                "核心池": str(res['group_pool']),
+                "共振和尾": str(res['tail_targets']),
+                "和值": str(res['sum_targets']),
+                "交叉验证": str(res['cross_hits']) if res['cross_hits'] else "无",
+                "组选注数": len(res['group_combos']),
+                "直选注数": len(res['combos'])
             }
             st.session_state['history_records'].append(save_data)
             st.toast('✅ 已成功保存至复盘库！', icon='🎉')
+            st.rerun() # 强制刷新一下，让数据直接进库
 
 with tab2:
     st.write("点击下方按钮，回测最近 20 期在当前模式下的命中率。")
@@ -435,7 +454,6 @@ with tab2:
         st.write(f"- 个位命中：**{hit_g}** 次")
         st.write(f"- 核心池全中（圈中）：**{hit_pool}/{total}** 次 ({(hit_pool/total)*100:.1f}%)")
 
-# ==================== 核心新增：复盘库展示 ====================
 with tab3:
     st.subheader("📚 历史预测复盘")
     if not st.session_state['history_records']:
