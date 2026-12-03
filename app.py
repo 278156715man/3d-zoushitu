@@ -7,8 +7,8 @@ import io
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法 (终极闭环版)")
-st.caption("V51.0 | 内置319期 + 全量推演 + 所有过滤(含跨度) + 完美预测复盘库")
+st.title("🎯 3D 3+1 定位法 (终极同频版)")
+st.caption("V52.0 | 网页与电脑结果绝对一致 | 内置319期 + 全量过滤 + 复盘库")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -115,6 +115,8 @@ def detect_pair_patterns(series_b, series_s, series_g):
             pair_preds['bai'].append((series_b[-1] + (series_b[i+1] - series_b[i])) % 10)
             pair_preds['shi'].append((series_s[-1] + (series_s[i+1] - series_s[i])) % 10)
     return pair_preds
+
+# 【修复版】完美恢复电脑版权重
 def four_charts_candidates(series, top_n=4, is_ten_day=False, hints_dict=None):
     latest = series[-1]; votes = {}; hit_counts = Counter()
     def add(nums, weight=1, name=""):
@@ -131,8 +133,16 @@ def four_charts_candidates(series, top_n=4, is_ten_day=False, hints_dict=None):
     if px is not None: add([px], 3, "平四")
     if q_hints := detect_quad_vertices(series): add(q_hints, 3.5, "四顶点")
     if bs_hints := detect_big_small_alternation(series): add(bs_hints, 3.5, "交替")
+    
     if hints_dict:
-        for k, v in hints_dict.items(): add(v, 4 if k in ['companion', 'intl'] else 3.5, k)
+        weights = {
+            'companion': 4.0, 'package': 4.5, 'hot': 5.0, 
+            'lianjin': 3.5, 'intl': 4.0, 'next_num': 3.5, 
+            'group': 3.5, 'pair': 2.5, 'resonance': 5.0
+        }
+        for k, v in hints_dict.items():
+            if v: add(v, weights.get(k, 3.5), k)
+            
     for n, count in hit_counts.items():
         if count >= 3: votes[n] += 5
     for n in list(votes.keys()):
@@ -267,12 +277,13 @@ with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     kill_all = st.text_input("输入通杀数字 (如 0,9)", "")
     
     st.markdown("**【其他过滤】**")
-    col_o1, col_o2, col_o3, col_o4 = st.columns(4) # 扩展为4列以容纳跨度
+    col_o1, col_o2, col_o3, col_o4 = st.columns(4)
     with col_o1: hezhi = st.text_input("和值范围 (如 9-18)", "")
     with col_o2: hewei = st.text_input("合尾 (如 1,4,7)", "")
-    with col_o3: kuadu = st.text_input("跨度范围 (如 3-7)", "") # 新增跨度
+    with col_o3: kuadu = st.text_input("跨度范围 (如 3-7)", "")
     with col_o4: baoxing = st.text_input("包星 (如 3,*,8)", "")
 
+# 【修复版】完美恢复单双共振逻辑
 def run_analysis(window, is_ten, mode_key):
     series_b = [r['bai'] for r in window]; series_s = [r['shi'] for r in window]; series_g = [r['ge'] for r in window]
     history_sums = [r['bai'] + r['shi'] + r['ge'] for r in window]
@@ -287,9 +298,19 @@ def run_analysis(window, is_ten, mode_key):
     
     hot_b = detect_equidistant_hot(series_b); hot_s = detect_equidistant_hot(series_s); hot_g = detect_equidistant_hot(series_g)
     
-    hints_b = {'companion': companion_hints, 'package': package_hints, 'hot': hot_b, 'lianjin': lianjin_hints['bai'], 'intl': intl_hints['bai'], 'next_num': next_hints['bai'], 'group': group_hints, 'pair': pair_hints['bai']}
-    hints_s = {'companion': companion_hints, 'package': package_hints, 'hot': hot_s, 'lianjin': lianjin_hints['shi'], 'intl': intl_hints['shi'], 'next_num': next_hints['shi'], 'group': group_hints, 'pair': pair_hints['shi']}
-    hints_g = {'companion': companion_hints, 'package': package_hints, 'hot': hot_g, 'lianjin': lianjin_hints['ge'], 'intl': intl_hints['ge'], 'next_num': next_hints['ge'], 'group': group_hints, 'pair': pair_hints['ge']}
+    resonance_hints = {'bai': [], 'shi': [], 'ge': []}
+    if mode_key == 'all':
+        odd_win = [r for r in window if int(str(r['issue'])[-1]) % 2 != 0]
+        even_win = [r for r in window if int(str(r['issue'])[-1]) % 2 == 0]
+        if len(odd_win) >= 10 and len(even_win) >= 10:
+            odd_recent = [r['bai'] for r in odd_win[-3:]] + [r['shi'] for r in odd_win[-3:]] + [r['ge'] for r in odd_win[-3:]]
+            even_recent = [r['bai'] for r in even_win[-3:]] + [r['shi'] for r in even_win[-3:]] + [r['ge'] for r in even_win[-3:]]
+            common_nums = list(set(odd_recent).intersection(set(even_recent)))
+            resonance_hints['bai'] = common_nums; resonance_hints['shi'] = common_nums; resonance_hints['ge'] = common_nums
+
+    hints_b = {'companion': companion_hints, 'package': package_hints, 'hot': hot_b, 'lianjin': lianjin_hints['bai'], 'intl': intl_hints['bai'], 'next_num': next_hints['bai'], 'group': group_hints, 'pair': pair_hints['bai'], 'resonance': resonance_hints['bai']}
+    hints_s = {'companion': companion_hints, 'package': package_hints, 'hot': hot_s, 'lianjin': lianjin_hints['shi'], 'intl': intl_hints['shi'], 'next_num': next_hints['shi'], 'group': group_hints, 'pair': pair_hints['shi'], 'resonance': resonance_hints['shi']}
+    hints_g = {'companion': companion_hints, 'package': package_hints, 'hot': hot_g, 'lianjin': lianjin_hints['ge'], 'intl': intl_hints['ge'], 'next_num': next_hints['ge'], 'group': group_hints, 'pair': pair_hints['ge'], 'resonance': resonance_hints['ge']}
     
     bai_c = four_charts_candidates(series_b, is_ten_day=is_ten, hints_dict=hints_b)
     shi_c = four_charts_candidates(series_s, is_ten_day=is_ten, hints_dict=hints_s)
@@ -345,10 +366,8 @@ with tab1:
         if hz_set: combos = [c for c in combos if sum(c) in hz_set]
         if hw_set: combos = [c for c in combos if (sum(c) % 10) in hw_set]
         
-        # ==================== 跨度过滤 ====================
         kd_set = parse_hezhi_range(kuadu)
         if kd_set: combos = [c for c in combos if (max(c) - min(c)) in kd_set]
-        # ====================================================
 
         if baoxing:
             try:
@@ -364,17 +383,12 @@ with tab1:
 
         group_combos = sorted(list(set(tuple(sorted(c)) for c in combos)), key=lambda x: (x[0], x[1], x[2]))
         
-        # 将本次结果打包存入 session_state
         st.session_state['current_result'] = {
-            'last': latest,
-            'mode': mode,
-            'bai_c': bai_c, 'shi_c': shi_c, 'ge_c': ge_c,
-            'group_pool': group_pool,
-            'tail_targets': tail_targets, 'sum_targets': sum_targets, 'cross_hits': cross_hits,
-            'group_combos': group_combos, 'combos': combos
+            'last': latest, 'mode': mode, 'bai_c': bai_c, 'shi_c': shi_c, 'ge_c': ge_c,
+            'group_pool': group_pool, 'tail_targets': tail_targets, 'sum_targets': sum_targets, 
+            'cross_hits': cross_hits, 'group_combos': group_combos, 'combos': combos
         }
         
-    # 渲染结果区
     if st.session_state['current_result'] is not None:
         res = st.session_state['current_result']
         
@@ -412,7 +426,6 @@ with tab1:
             st.write(" ".join([f"`{c[0]}{c[1]}{c[2]}`" for c in res['combos'][:100]]))
             if len(res['combos']) > 100: st.caption("(仅展示前 100 注)")
 
-        # ==================== 完美保存逻辑 ====================
         if st.button("💾 保存本期预测结果到复盘库", type="secondary", use_container_width=True):
             save_data = {
                 "预测时间": pd.Timestamp.now().strftime("%m-%d %H:%M"),
@@ -430,7 +443,7 @@ with tab1:
             }
             st.session_state['history_records'].append(save_data)
             st.toast('✅ 已成功保存至复盘库！', icon='🎉')
-            st.rerun() # 强制刷新一下，让数据直接进库
+            st.rerun()
 
 with tab2:
     st.write("点击下方按钮，回测最近 20 期在当前模式下的命中率。")
