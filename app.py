@@ -8,7 +8,7 @@ import io
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
 st.title("🎯 3D 3+1 定位法 (终极同频版)")
-st.caption("V52.0 | 网页与电脑结果绝对一致 | 内置319期 + 全量过滤 + 复盘库")
+st.caption("V53.0 | 网页与电脑结果绝对一致 | 内置319期 + 全量过滤 + 复盘库")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -19,8 +19,10 @@ def same_road(n):
     if n in road_1: return road_1
     if n in road_2: return road_2
     return [n]
+
 def next_number_history(series, target):
     return [series[i + 1] for i in range(len(series) - 1) if series[i] == target]
+
 def parallelogram_position(series):
     if len(series) < 3: return None, []
     A = series[-1]; edges = sister_numbers(A); best = None
@@ -30,13 +32,16 @@ def parallelogram_position(series):
         C = hist_next[-1]; diff = (C - B) % 10; X = (A + diff) % 10
         if best is None or abs(diff) <= abs((best[2] - best[1]) % 10): best = (B, C, X)
     return (best[2], [best[0], best[1], best[2]]) if best else (None, [])
+
 def detect_equidistant_hot(series):
     hints = []
     if len(series) < 10: return hints
     for interval in [1, 2, 3, 4, 5]:
         if len(series) > interval * 2 and series[-1] == series[-1-interval] == series[-1-interval*2]: hints.append(series[-1])
     return list(set(hints))
+
 def check_cold_number(series, n): return len(series) >= 15 and n not in series[-15:]
+
 def detect_package_numbers(series_b, series_s, series_g):
     hints = []
     if len(series_b) < 6: return hints
@@ -48,6 +53,7 @@ def detect_package_numbers(series_b, series_s, series_g):
                 target = {(n + shift) % 10 for n in sorted_a}
                 if target.issubset(recent_sets[-1]): hints.extend(list(target))
     return list(set(hints))
+
 def detect_quad_vertices(series):
     hints = []
     if len(series) < 5: return hints
@@ -56,12 +62,14 @@ def detect_quad_vertices(series):
         a, b, c = recent[i], recent[i+1], recent[i+2]
         if a == recent[-1] or abs(a - recent[-1]) == 1: hints.append((c + (b - a)) % 10)
     return list(set(hints))
+
 def detect_big_small_alternation(series):
     if len(series) < 3: return []
     a, b, c = series[-3], series[-2], series[-1]; is_big = lambda n: n >= 5
     if is_big(a) and not is_big(b) and is_big(c): return [0, 1, 2, 3, 4]
     if not is_big(a) and is_big(b) and not is_big(c): return [5, 6, 7, 8, 9]
     return []
+
 def detect_companion_numbers(series_b, series_s, series_g, window_size=50):
     if len(series_b) < 10: return []
     recent = [{series_b[i], series_s[i], series_g[i]} for i in range(max(0, len(series_b) - window_size), len(series_b))]
@@ -72,19 +80,28 @@ def detect_companion_numbers(series_b, series_s, series_g, window_size=50):
             if n1 in recent[-1] and n2 not in recent[-1]: hints.append(n2)
             elif n2 in recent[-1] and n1 not in recent[-1]: hints.append(n1)
     return list(set(hints))
+
 def detect_lianjin_patterns(series_b, series_s, series_g):
     hints = {'bai': [], 'shi': [], 'ge': []}
     if len(series_b) < 10: return hints
-    latest_b, latest_s = series_b[-1], series_s[-1]
+    latest_b, latest_s, latest_g = series_b[-1], series_s[-1], series_g[-1]
     lianjin_pairs = [({0, 2}, {3, 5}), ({0, 3}, {4, 7}), ({1, 4}, {6, 9}), ({2, 5}, {6, 9})]
     for i in range(len(series_b) - 3):
-        h_b, h_s = series_b[i], series_s[i]; next_b, next_s = series_b[i+1], series_s[i+1]
+        h_b, h_s, h_g = series_b[i], series_s[i], series_g[i]
+        next_b, next_s, next_g = series_b[i+1], series_s[i+1], series_g[i+1]
         for set1, set2 in lianjin_pairs:
+            # 百十位
             if (h_b in set1 and h_s in set1) or (h_b in set2 and h_s in set2):
                 if (next_b in set1 and next_s in set1) or (next_b in set2 and next_s in set2):
                     if (latest_b in set1 and latest_s in set1): hints['bai'].extend(list(set2)); hints['shi'].extend(list(set2))
                     elif (latest_b in set2 and latest_s in set2): hints['bai'].extend(list(set1)); hints['shi'].extend(list(set1))
+            # 十个位
+            if (h_s in set1 and h_g in set1) or (h_s in set2 and h_g in set2):
+                if (next_s in set1 and next_g in set1) or (next_s in set2 and next_g in set2):
+                    if (latest_s in set1 and latest_g in set1): hints['shi'].extend(list(set2)); hints['ge'].extend(list(set2))
+                    elif (latest_s in set2 and latest_g in set2): hints['shi'].extend(list(set1)); hints['ge'].extend(list(set1))
     return {k: list(set(v)) for k, v in hints.items()}
+
 def detect_international_flow(series_b, series_s, series_g):
     hints = {'bai': [], 'shi': [], 'ge': []}
     if len(series_b) < 10: return hints
@@ -92,6 +109,7 @@ def detect_international_flow(series_b, series_s, series_g):
     if diff1 == diff2 and diff1 != 0:
         hints['bai'].append((series_b[-1] + diff1) % 10); hints['shi'].append((series_s[-1] + diff2) % 10); hints['ge'].append((series_g[-1] + diff2) % 10)
     return {k: list(set(v)) for k, v in hints.items()}
+
 def detect_next_number_mapping(series_b, series_s, series_g):
     hints = {'bai': [], 'shi': [], 'ge': []}
     if len(series_b) < 10: return hints
@@ -99,6 +117,7 @@ def detect_next_number_mapping(series_b, series_s, series_g):
         next_nums = next_number_history(series[:-1], series[-1])
         if next_nums: hints[pos].extend([num for num, _ in Counter(next_nums).most_common(2)])
     return hints
+
 def detect_group_patterns(recent_digits):
     hints = []
     group_sets = [{0, 4, 5, 9}, {1, 4, 5, 9}, {1, 2, 7, 9}, {1, 3, 7, 8}, {1, 2, 6, 8}, {0, 1, 4, 8}, {1, 2, 5, 9}, {1, 4, 7, 9}, {1, 3, 6, 9}, {0, 4, 7, 8}, {0, 8, 9, 6}, {8, 0, 3, 6}, {1, 5, 8, 9}, {9, 2, 5, 1}, {8, 0, 4, 7}]
@@ -107,6 +126,7 @@ def detect_group_patterns(recent_digits):
         intersect = recent_set.intersection(g_set)
         if 2 <= len(intersect) < 4: hints.extend(list(g_set - intersect))
     return list(set(hints))
+
 def detect_pair_patterns(series_b, series_s, series_g):
     if len(series_b) < 5: return {'bai': [], 'shi': [], 'ge': []}
     pair_preds = {'bai': [], 'shi': [], 'ge': []}
@@ -114,9 +134,11 @@ def detect_pair_patterns(series_b, series_s, series_g):
         if series_b[i] == series_b[-1] or series_s[i] == series_s[-1]:
             pair_preds['bai'].append((series_b[-1] + (series_b[i+1] - series_b[i])) % 10)
             pair_preds['shi'].append((series_s[-1] + (series_s[i+1] - series_s[i])) % 10)
+        if series_s[i] == series_s[-1] or series_g[i] == series_g[-1]:
+            pair_preds['shi'].append((series_s[-1] + (series_s[i+1] - series_s[i])) % 10)
+            pair_preds['ge'].append((series_g[-1] + (series_g[i+1] - series_g[i])) % 10)
     return pair_preds
 
-# 【修复版】完美恢复电脑版权重
 def four_charts_candidates(series, top_n=4, is_ten_day=False, hints_dict=None):
     latest = series[-1]; votes = {}; hit_counts = Counter()
     def add(nums, weight=1, name=""):
@@ -283,7 +305,6 @@ with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     with col_o3: kuadu = st.text_input("跨度范围 (如 3-7)", "")
     with col_o4: baoxing = st.text_input("包星 (如 3,*,8)", "")
 
-# 【修复版】完美恢复单双共振逻辑
 def run_analysis(window, is_ten, mode_key):
     series_b = [r['bai'] for r in window]; series_s = [r['shi'] for r in window]; series_g = [r['ge'] for r in window]
     history_sums = [r['bai'] + r['shi'] + r['ge'] for r in window]
