@@ -7,8 +7,8 @@ import io
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法 (终极同频版)")
-st.caption("V53.0 | 网页与电脑结果绝对一致 | 内置319期 + 全量过滤 + 复盘库")
+st.title("🎯 3D 3+1 定位法 (终极双飞版)")
+st.caption("V54.0 | 新增独立双飞过滤 | 网页电脑同频 | 内置319期 + 全量推演 + 复盘库")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -90,12 +90,10 @@ def detect_lianjin_patterns(series_b, series_s, series_g):
         h_b, h_s, h_g = series_b[i], series_s[i], series_g[i]
         next_b, next_s, next_g = series_b[i+1], series_s[i+1], series_g[i+1]
         for set1, set2 in lianjin_pairs:
-            # 百十位
             if (h_b in set1 and h_s in set1) or (h_b in set2 and h_s in set2):
                 if (next_b in set1 and next_s in set1) or (next_b in set2 and next_s in set2):
                     if (latest_b in set1 and latest_s in set1): hints['bai'].extend(list(set2)); hints['shi'].extend(list(set2))
                     elif (latest_b in set2 and latest_s in set2): hints['bai'].extend(list(set1)); hints['shi'].extend(list(set1))
-            # 十个位
             if (h_s in set1 and h_g in set1) or (h_s in set2 and h_g in set2):
                 if (next_s in set1 and next_g in set1) or (next_s in set2 and next_g in set2):
                     if (latest_s in set1 and latest_g in set1): hints['shi'].extend(list(set2)); hints['ge'].extend(list(set2))
@@ -288,6 +286,12 @@ with st.expander("🎯 号码胆组精准过滤 (支持去重与范围)", expand
     with col_t1: hit_range = st.slider("允许命中的个数范围 (最少 - 最多):", min_value=0, max_value=3, value=(1, 1))
     with col_t2: unique_only = st.checkbox("重复算1个 (去重)", value=True)
 
+# ==================== 新增：独立双飞必下 ====================
+with st.expander("🕊️ 双飞必下 (双胆精准过滤)", expanded=False):
+    shuangfei = st.text_input("输入双飞数字 (如 12 或 1,2)", "")
+    st.caption("解释：开奖号必须同时包含这两个数字（不区分位置，如 128, 412, 112 均算命中）。")
+# =======================================================
+
 with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     st.markdown("**【定位杀号】** (精准到位置)")
     col_k1, col_k2, col_k3 = st.columns(3)
@@ -374,6 +378,17 @@ with tab1:
                 actual_hit = len(set(c) & target_set) if unique_only else sum(1 for x in c if x in target_set)
                 if min_hit <= actual_hit <= max_hit: new_combos.append(c)
             combos = new_combos
+
+        # ==================== 新增：双飞必下过滤 ====================
+        if shuangfei:
+            sf_nums = parse_nums(shuangfei)
+            if len(sf_nums) == 2:
+                before = len(combos)
+                combos = [c for c in combos if set(sf_nums).issubset(set(c))]
+                st.write(f"🕊️ **双飞必下** `{sf_nums}`：剔除 {before - len(combos)} 注，剩余 {len(combos)} 注")
+            else:
+                st.error("双飞必须输入两个不同的数字！")
+        # ==========================================================
 
         kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
         if kb: combos = [c for c in combos if c[0] not in kb]
