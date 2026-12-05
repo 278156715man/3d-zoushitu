@@ -8,7 +8,7 @@ import io
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
 st.title("🎯 3D 3+1 定位法 (终极完全体)")
-st.caption("V56.0 | 全量算法 + 多组双飞 + 多维回测 + 复盘库 | 网页手机完美适配")
+st.caption("V58.0 | 全量算法 + 多组双飞 + 杀两码组合 + 多维回测 + 复盘库")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -289,6 +289,10 @@ with st.expander("🕊️ 双飞必下 (支持多组并集)", expanded=False):
     shuangfei = st.text_input("输入双飞数字 (如 03, 04, 12)", "")
     st.caption("解释：只要开奖号同时包含其中【任意一组】数字，即算命中。多组用逗号隔开。")
 
+with st.expander("💀 杀两码组合 (杀双飞=01)", expanded=False):
+    sha_liangma = st.text_input("输入杀两码组合 (如 31,83,71)", "")
+    st.caption("解释：只要开奖号同时包含其中【任意一组】这两个数字，直接杀掉。")
+
 with st.expander("⚙️ 杀号与辅助过滤", expanded=True):
     st.markdown("**【定位杀号】** (精准到位置)")
     col_k1, col_k2, col_k3 = st.columns(3)
@@ -381,7 +385,7 @@ with tab1:
                 if min_hit <= actual_hit <= max_hit: new_combos.append(c)
             combos = new_combos
 
-        # ==================== 新增：双飞必下过滤 (多组并集) ====================
+        # 双飞必下过滤 (多组并集)
         if shuangfei.strip():
             sf_groups = re.split(r'[,，\s]+', shuangfei.strip())
             valid_pairs = []
@@ -402,6 +406,29 @@ with tab1:
                 st.write(f"🕊️ **双飞必下 (多组并集)** `{valid_pairs}`：剔除 {before - len(combos)} 注，剩余 {len(combos)} 注")
             else:
                 st.error("双飞格式错误！请输入如 `03,04` 或 `0,3`")
+
+        # ==================== 杀两码组合 (杀双飞) ====================
+        if sha_liangma.strip():
+            sf_groups = re.split(r'[,，\s]+', sha_liangma.strip())
+            valid_pairs = []
+            for group in sf_groups:
+                nums = parse_nums(group)
+                if len(nums) == 2:
+                    valid_pairs.append(nums)
+            
+            if valid_pairs:
+                before = len(combos)
+                new_combos = []
+                for c in combos:
+                    hit_kill = False
+                    for pair in valid_pairs:
+                        if set(pair).issubset(set(c)):
+                            hit_kill = True
+                            break
+                    if not hit_kill:
+                        new_combos.append(c)
+                combos = new_combos
+                st.write(f"💀 **杀两码组合** `{valid_pairs}`：剔除 {before - len(combos)} 注，剩余 {len(combos)} 注")
         # ==========================================================
 
         kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
