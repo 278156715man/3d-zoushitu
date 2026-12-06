@@ -7,8 +7,8 @@ import io
 
 # ==================== 页面设置 ====================
 st.set_page_config(page_title="3D 智能预测", page_icon="🎯", layout="wide")
-st.title("🎯 3D 3+1 定位法 (终极完全体)")
-st.caption("V58.0 | 全量算法 + 多组双飞 + 杀两码组合 + 多维回测 + 复盘库")
+st.title("🎯 3D 3+1 定位法 (终极容错完全体)")
+st.caption("V59.0 | 射线和值放宽至5个 | 全量算法 + 多组双飞 + 杀两码 + 回测 + 复盘")
 
 # ==================== 核心算法区 ====================
 def sister_numbers(n): return [(n - 1) % 10, (n + 1) % 10]
@@ -178,25 +178,46 @@ def detect_tail_resonance(history_sums, mode='all'):
     if mode.startswith('ten_day_'): resonance[last_tail] += 3
     return [t for t, score in resonance.most_common(3)]
 
+# ==================== 修复版：射线和值放宽至 5 个 ====================
 def detect_sum_value_advanced(history_sums, mode='all'):
     if not history_sums: return []
     sums = history_sums
     if mode == 'odd': sums = sums[0::2]
     elif mode == 'even': sums = sums[1::2]
     if len(sums) < 5: return []
-    recent = sums[-10:]; candidates = []
+    
+    recent = sums[-10:]
+    candidates = []
+    
     if len(recent) >= 3:
         a, b, c = recent[-3], recent[-2], recent[-1]
         if a + 1 == b and b + 1 == c: candidates.append(c + 1)
         elif a - 1 == b and b - 1 == c: candidates.append(c - 1)
+            
     if len(recent) >= 4:
         for i in range(len(recent)-3):
             p1, p2, p3 = recent[i], recent[i+1], recent[i+2]
             if abs(p2 - p1) >= 2: candidates.append(p3 + (p2 - p1))
+                    
     if recent: candidates.extend(sister_numbers(recent[-1]))
+    
     counter = Counter(candidates)
-    top = [s for s, c in counter.items() if c >= 2 and 0 <= s <= 27]
-    return top if top else [s for s, c in counter.most_common(3) if 0 <= s <= 27]
+    sorted_candidates = [s for s, c in counter.most_common() if 0 <= s <= 27]
+    
+    top_vertices = [s for s in sorted_candidates if counter[s] >= 2][:5]
+    
+    if len(top_vertices) < 5:
+        for s in sorted_candidates:
+            if s not in top_vertices:
+                top_vertices.append(s)
+            if len(top_vertices) == 5:
+                break
+                
+    if not top_vertices:
+        actual_counts = Counter(sums)
+        top_vertices = [s for s, c in actual_counts.most_common(5)]
+        
+    return top_vertices
 
 # ==================== 解析函数 ====================
 def parse_nums(s): return [int(x) for x in re.findall(r'\d', s)]
@@ -342,7 +363,6 @@ def run_analysis(window, is_ten, mode_key):
     shi_c = four_charts_candidates(series_s, is_ten_day=is_ten, hints_dict=hints_s)
     ge_c = four_charts_candidates(series_g, is_ten_day=is_ten, hints_dict=hints_g)
     
-    # 核心池逻辑：如果指定了就用指定的，否则用AI的
     if custom_pool.strip():
         group_pool = sorted(list(set(parse_nums(custom_pool))))
     else:
@@ -368,7 +388,6 @@ with tab1:
         
         bai_c, shi_c, ge_c, group_pool, tail_targets, sum_targets, cross_hits = run_analysis(window, is_ten, mode_key)
         
-        # 基础过滤计算
         combos = list(itertools.product(group_pool, repeat=3))
         if master_kill_b:
             mk = parse_nums(master_kill_b); combos = [c for c in combos if c[0] not in mk]
@@ -385,14 +404,12 @@ with tab1:
                 if min_hit <= actual_hit <= max_hit: new_combos.append(c)
             combos = new_combos
 
-        # 双飞必下过滤 (多组并集)
         if shuangfei.strip():
             sf_groups = re.split(r'[,，\s]+', shuangfei.strip())
             valid_pairs = []
             for group in sf_groups:
                 nums = parse_nums(group)
-                if len(nums) == 2:
-                    valid_pairs.append(nums)
+                if len(nums) == 2: valid_pairs.append(nums)
             
             if valid_pairs:
                 before = len(combos)
@@ -407,14 +424,12 @@ with tab1:
             else:
                 st.error("双飞格式错误！请输入如 `03,04` 或 `0,3`")
 
-        # ==================== 杀两码组合 (杀双飞) ====================
         if sha_liangma.strip():
             sf_groups = re.split(r'[,，\s]+', sha_liangma.strip())
             valid_pairs = []
             for group in sf_groups:
                 nums = parse_nums(group)
-                if len(nums) == 2:
-                    valid_pairs.append(nums)
+                if len(nums) == 2: valid_pairs.append(nums)
             
             if valid_pairs:
                 before = len(combos)
@@ -429,7 +444,6 @@ with tab1:
                         new_combos.append(c)
                 combos = new_combos
                 st.write(f"💀 **杀两码组合** `{valid_pairs}`：剔除 {before - len(combos)} 注，剩余 {len(combos)} 注")
-        # ==========================================================
 
         kb, ks, kg = parse_nums(kill_b), parse_nums(kill_s), parse_nums(kill_g)
         if kb: combos = [c for c in combos if c[0] not in kb]
@@ -475,7 +489,7 @@ with tab1:
         
         st.markdown("### ⚡ 降维打击与终极交叉验证")
         st.write(f"**和尾多重形态共振锁定：** `{res['tail_targets']}`")
-        st.write(f"**射线交汇锁定顶点和值：** `{res['sum_targets']}`")
+        st.write(f"**射线交汇锁定顶点和值 (前5)：** `{res['sum_targets']}`")
         if res['cross_hits']: st.error(f"🔥🔥 **终极交叉验证命中** 🔥🔥 黄金和值为：`{res['cross_hits']}`")
         else: st.warning("⚠️ 当前和值与和尾未形成交叉共振，建议轻仓。")
 
@@ -533,7 +547,6 @@ with tab2:
         modes = ['综合', '单期', '双期']
         mode_keys = {'综合': 'all', '单期': 'odd', '双期': 'even'}
         
-        # 扩展统计维度：核心池、和尾、和值
         results = {m: {'bai': 0, 'shi': 0, 'ge': 0, 'pool': 0, 'tail': 0, 'sum': 0, 'total': 0} for m in modes}
         details_for_table = []
         
@@ -546,7 +559,6 @@ with tab2:
             actual = records[i+1]
             actual_nums = [actual['bai'], actual['shi'], actual['ge']]
             
-            # 真实的 和值 与 和尾
             actual_sum = sum(actual_nums)
             actual_tail = actual_sum % 10
             
@@ -561,11 +573,8 @@ with tab2:
                 res = run_analysis(records[:i+1], False, mode_key)
                 b_c, s_c, g_c, g_pool, tail_preds, sum_preds = res[0], res[1], res[2], res[3], res[4], res[5]
                 
-                # 1. 核心池全中判定
                 hit_pool = all(n in g_pool for n in actual_nums)
-                # 2. 和尾命中判定
                 hit_tail = actual_tail in tail_preds
-                # 3. 和值命中判定
                 hit_sum = actual_sum in sum_preds
                 
                 if actual['bai'] in b_c: results[mode]['bai'] += 1
@@ -577,7 +586,6 @@ with tab2:
                 if hit_sum: results[mode]['sum'] += 1
                 results[mode]['total'] += 1
                 
-                # 记录具体明细
                 row_result[f'{mode}-池'] = "✅" if hit_pool else "❌"
                 row_result[f'{mode}-尾'] = "✅" if hit_tail else "❌"
                 row_result[f'{mode}-值'] = "✅" if hit_sum else "❌"
@@ -589,7 +597,6 @@ with tab2:
 
         st.success(f"近 {n_periods} 期多维回测完成！")
         
-        # ==================== 生成汇总对比表 ====================
         summary_data = []
         for mode in modes:
             r = results[mode]
@@ -606,14 +613,12 @@ with tab2:
         st.markdown("### 📊 模式命中率综合对比")
         st.dataframe(pd.DataFrame(summary_data), use_container_width=True)
         
-        # ==================== 智能推荐逻辑 ====================
         best_mode = max(modes, key=lambda m: (results[m]['pool'], results[m]['sum'], results[m]['tail']))
         best_pool_rate = (results[best_mode]['pool'] / results[best_mode]['total']) * 100
         best_sum_rate = (results[best_mode]['sum'] / results[best_mode]['total']) * 100
         
         st.error(f"💡 **AI 建议：** 根据近 {n_periods} 期数据，【{best_mode}】模式表现最好！核心池圈中率 {best_pool_rate:.0f}%，和值命中率 {best_sum_rate:.0f}%。今天实战请优先选择该模式！")
 
-        # ==================== 详细每一期明细 ====================
         with st.expander("点击查看每一期的详细对错记录 (✅代表命中)"):
             st.dataframe(pd.DataFrame(details_for_table), use_container_width=True)
 
